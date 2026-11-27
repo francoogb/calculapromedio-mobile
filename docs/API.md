@@ -264,3 +264,87 @@ curl -X POST https://calculapromedio.cl/api/v1/login \
 curl https://calculapromedio.cl/api/v1/me \
   -H "Authorization: Bearer <token>" -H "Accept: application/json"
 ```
+
+---
+
+## Banco de ejercicios (requiere token, sin premium)
+
+Mismo banco e historial (`user_responses`) que la web: serie A, ejes, dificultad y nivel M1/M2. Enunciado y solución llegan como **HTML** (tablas, SVG, exponentes) para mostrarlos en un WebView; las alternativas llegan como **texto plano** (exponentes en Unicode) para botones nativos.
+
+### GET /banco/temas?nivel=M1|M2
+
+```json
+{ "data": [
+  { "eje": "Álgebra", "total": 293,
+    "dificultad": { "facil": 90, "medio": 120, "dificil": 83 },
+    "respondidas": 12, "correctas": 9 }
+] }
+```
+
+`nivel` es opcional (sin él cuenta todo el banco).
+
+### GET /banco/temas/{eje}/practica?dificultad=facil|medio|dificil&nivel=M1|M2&cantidad=10
+
+`cantidad` de 1 a 20 (por defecto 10). Primero entrega preguntas que el usuario no ha respondido, al azar; si faltan, completa con las ya respondidas. 404 si el eje no tiene preguntas con ese filtro. **No incluye solución ni cuál es la correcta.**
+
+```json
+{ "data": [
+  { "id": 89638, "eje": "Álgebra", "subtema": "Ecuaciones lineales", "dificultad": "facil", "nivel": "M1",
+    "enunciado_html": "<p>Se tiene la siguiente ecuación…</p>",
+    "imagen_svg": null, "imagen_url": null,
+    "alternativas": [ { "id": 362344, "texto": "x²" } ] }
+] }
+```
+
+`imagen_svg` (SVG en línea) e `imagen_url` (URL absoluta) son excluyentes; ambos pueden ser `null`.
+
+### POST /banco/respuesta
+
+```json
+{ "question_id": 89638, "option_id": 362344 }
+```
+
+Corrige, guarda (una respuesta por pregunta, se reescribe al responder de nuevo) y devuelve:
+
+```json
+{ "is_correct": false, "correct_option_id": 362345,
+  "pista_html": "…explicación inicial…", "solucion_html": "<p>Paso 1…</p>", "video_url": null }
+```
+
+`pista_html`, `solucion_html` y `video_url` pueden ser `null`. 404 si la alternativa no pertenece a la pregunta. Límite 120 por minuto.
+
+---
+
+## Tutor IA del banco (requiere token)
+
+Reutiliza la lógica del tutor de la web (DeepSeek, solo en el servidor): modo guía mientras la pregunta no se ha respondido (pistas, sin revelar la respuesta), teoría de la lección como referencia, cupo diario compartido con la web y registro de uso. **Solo acepta preguntas del banco**; no es un chat libre.
+
+### POST /tutor/explicar
+
+```json
+{
+  "question_id": 89638,
+  "user_answer": "2x + 14",
+  "messages": [
+    { "role": "user", "content": "No entendí, ¿me lo explicas de otra forma?" }
+  ]
+}
+```
+
+- `question_id` (obligatorio): id de una pregunta del banco. 422 si no existe o falta.
+- `user_answer` (opcional): texto de la alternativa que marcó el estudiante.
+- `messages` (opcional): historial. Sin mensajes devuelve la explicación inicial (o la guía si aún no respondió); con mensajes, responde el último del usuario. El servidor recorta historiales largos.
+
+```json
+{ "explanation": "…", "remaining": 4, "log_id": 321, "is_guest": false }
+```
+
+`429` con `{ "error": "limite", "message": "…" }` al agotar el cupo diario; `503` si el tutor no está disponible. Límite de 20 por minuto.
+
+### POST /tutor/feedback
+
+```json
+{ "log_id": 321, "helpful": false }
+```
+
+Valora una respuesta del tutor con el `log_id` que devolvió `/tutor/explicar`. `helpful: false` también sirve para **reportar** una respuesta (política de contenido generado por IA de Google Play). Solo se puede valorar un registro propio (404 si es de otro usuario); valorar dos veces no cambia el resultado.

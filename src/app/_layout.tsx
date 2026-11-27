@@ -115,6 +115,15 @@ function AppTabs() {
           ),
         }}
       />
+      {/* Banco de ejercicios: stack propio sin tab bar, se abre desde el home */}
+      <Tabs.Screen
+        name="banco"
+        options={{
+          headerShown: false,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
       {/* Pantallas de cuenta (login, registro): stack propio sin tab bar ni botón en la barra */}
       <Tabs.Screen
         name="(auth)"

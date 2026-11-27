@@ -15,6 +15,8 @@ const CIAN = '#38bdf8';
 type Props = {
   onIniciarSesion: () => void;
   onVolver: () => void;
+  /** Texto bajo el título; por defecto el de las herramientas que requieren cuenta. */
+  mensaje?: string;
 };
 
 /** Tarjeta de vidrio de la ilustración. */
@@ -27,7 +29,11 @@ function Vidrio({ estilo, children }: { estilo: ViewStyle; children: ReactNode }
 }
 
 /** Aviso para invitados: Resolver con foto necesita una cuenta (cada análisis tiene un costo). */
-export function RequiereSesion({ onIniciarSesion, onVolver }: Props) {
+export function RequiereSesion({
+  onIniciarSesion,
+  onVolver,
+  mensaje = 'Necesitas tener una cuenta gratuita para acceder a esta herramienta.',
+}: Props) {
   const insets = useSafeAreaInsets();
   const colors = Colors.dark;
 
@@ -92,7 +98,7 @@ export function RequiereSesion({ onIniciarSesion, onVolver }: Props) {
             Inicia sesión para <Text style={{ color: CIAN }}>continuar</Text>
           </Text>
           <Text style={[styles.texto, { color: colors.textMuted }]}>
-            Necesitas tener una cuenta gratuita para acceder a esta herramienta.
+            {mensaje}
           </Text>
 
           {/* Mismo botón que la pantalla de login, para mantener la coherencia visual */}

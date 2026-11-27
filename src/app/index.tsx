@@ -99,7 +99,7 @@ const BANNERS: Banner[] = [
 const NOVEDADES: { icono: keyof typeof Ionicons.glyphMap; texto: string }[] = [
   { icono: 'trophy-outline', texto: 'Liga semanal con premios' },
   { icono: 'book-outline', texto: 'Teoría PAES' },
-  { icono: 'timer-outline', texto: 'Simulacros y banco de preguntas' },
+  { icono: 'timer-outline', texto: 'Simulacros PAES' },
   { icono: 'chatbubbles-outline', texto: 'Tutor IA' },
 ];
 
@@ -329,6 +329,28 @@ export default function HomeScreen() {
             );
           })}
         </View>
+
+        {/* Preparación PAES */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Prepara tu PAES</Text>
+        </View>
+        <Pressable
+          onPress={() => router.push('/banco')}
+          style={({ pressed }) => [
+            styles.card,
+            { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1 },
+          ]}>
+          <View style={[styles.cardIcon, { backgroundColor: '#7c3aed2e', borderColor: '#7c3aed59' }]}>
+            <Ionicons name="library" size={22} color="#a78bfa" />
+          </View>
+          <View style={styles.cardTextCol}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Banco de ejercicios</Text>
+            <Text style={[styles.cardDesc, { color: colors.textMuted }]} numberOfLines={2}>
+              Más de 800 preguntas PAES por eje, con solución paso a paso.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
 
         {/* Novedades: informativo, sin botón (no hay funciones pendientes "clicables") */}
         <View style={styles.novedades}>
