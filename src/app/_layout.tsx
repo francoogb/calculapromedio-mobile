@@ -124,6 +124,33 @@ function AppTabs() {
           tabBarStyle: { display: 'none' },
         }}
       />
+      {/* Ruta de aprendizaje: stack propio sin tab bar, se abre desde el home */}
+      <Tabs.Screen
+        name="ruta"
+        options={{
+          headerShown: false,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      {/* Desafío diario: pantalla propia sin tab bar, se abre desde el home */}
+      <Tabs.Screen
+        name="desafio"
+        options={{
+          headerShown: false,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      {/* Mis errores: pantalla propia sin tab bar, se abre desde el home */}
+      <Tabs.Screen
+        name="errores"
+        options={{
+          headerShown: false,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
       {/* Pantallas de cuenta (login, registro): stack propio sin tab bar ni botón en la barra */}
       <Tabs.Screen
         name="(auth)"

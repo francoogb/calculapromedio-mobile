@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useNavigation, type Href } from 'expo-router';
+import { router, useFocusEffect, useNavigation, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -10,113 +10,277 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
-import { Onboarding } from '@/components/onboarding';
 import { CampanaNotificaciones } from '@/components/notificaciones/campana';
-import { ESTILO_CARD, getCalculadora, type Calculadora } from '@/constants/calculadoras';
+import { Onboarding } from '@/components/onboarding';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
+import { useSesion } from '@/context/sesion';
+import { cargarDesafio, type EstadoDesafio } from '@/lib/desafio';
 import { getOnboardingVisto } from '@/lib/storage';
+import { cargarLecciones, type LeccionResumen } from '@/lib/teoria';
 
-/** Calculadoras destacadas en el home (nombre/descripción/ruta vienen del catálogo único). */
-const PRINCIPALES: Calculadora[] = ['promedio-ponderado', 'nota-minima', 'nem', 'porcentajes']
-  .map(getCalculadora)
-  .filter((c): c is Calculadora => c !== undefined);
+const LOGO = require('../../assets/images/icon1.png');
 
-type BannerIcono = {
-  name: keyof typeof Ionicons.glyphMap;
-  color: string;
-  top: number;
-  right: number;
-  rotate: string;
-  size: number;
-};
+type ModoHome = 'calculadoras' | 'paes';
 
 type Banner = {
   id: string;
-  gradient: [string, string];
+  gradient: [string, string, string];
   titulo: string;
   tituloAcento: string;
   subtitulo: string;
   boton: string;
   ruta: Href;
-  iconos: BannerIcono[];
+  ilustracion: 'paes' | 'calculadoras' | 'favoritos';
 };
 
 const BANNERS: Banner[] = [
   {
-    id: 'catalogo',
-    gradient: ['#1e1b4b', '#4c1d95'],
-    titulo: 'Calculadoras académicas',
-    tituloAcento: 'en un solo lugar',
-    subtitulo: 'Notas, porcentajes, PAES y más. Rápido, simple y confiable.',
-    boton: 'Ver más',
-    ruta: '/calculadoras',
-    iconos: [
-      { name: 'school', color: '#a78bfa', top: 10, right: 78, rotate: '-12deg', size: 26 },
-      { name: 'flash', color: '#22d3ee', top: 44, right: 108, rotate: '8deg', size: 22 },
-      { name: 'pricetag', color: '#fb923c', top: 6, right: 22, rotate: '10deg', size: 24 },
-      { name: 'calculator', color: '#c4b5fd', top: 52, right: 34, rotate: '-6deg', size: 32 },
-    ],
+    id: 'paes',
+    gradient: ['#141738', '#27205c', '#4c1d95'],
+    titulo: 'Simula tu puntaje',
+    tituloAcento: 'PAES y tu postulación',
+    subtitulo: 'Estima tu NEM, tu puntaje ponderado y tu ranking de postulación.',
+    boton: 'Simular ahora',
+    ruta: '/calculadoras/nem',
+    ilustracion: 'paes',
   },
   {
-    id: 'paes',
-    gradient: ['#0c2a4a', '#312e81'],
-    titulo: 'Simula tu puntaje PAES',
-    tituloAcento: 'y tu postulación',
-    subtitulo: 'Estima tu NEM, tu puntaje ponderado y tu ranking de postulación.',
-    boton: 'Ver más',
-    ruta: '/calculadoras/nem',
-    iconos: [
-      { name: 'school', color: '#38bdf8', top: 14, right: 70, rotate: '-10deg', size: 26 },
-      { name: 'sparkles', color: '#a78bfa', top: 48, right: 26, rotate: '8deg', size: 24 },
-      { name: 'clipboard', color: '#c4b5fd', top: 8, right: 20, rotate: '6deg', size: 26 },
-    ],
+    id: 'catalogo',
+    gradient: ['#111c3a', '#1e2959', '#3730a3'],
+    titulo: '43 calculadoras',
+    tituloAcento: 'en un solo lugar',
+    subtitulo: 'Notas, porcentajes, finanzas, física y más. Rápido y sin conexión.',
+    boton: 'Explorar',
+    ruta: '/calculadoras',
+    ilustracion: 'calculadoras',
   },
   {
     id: 'favoritos',
-    gradient: ['#3b0764', '#701a75'],
+    gradient: ['#2a1045', '#4a1268', '#701a75'],
     titulo: 'Tus favoritas',
     tituloAcento: 'siempre a mano',
-    subtitulo: 'Guarda las calculadoras que más usas y accede a ellas al instante.',
-    boton: 'Ver favoritos',
+    subtitulo: 'Guarda las herramientas que más usas y ábrelas al instante.',
+    boton: 'Ver favoritas',
     ruta: '/favoritos',
-    iconos: [
-      { name: 'heart', color: '#f472b6', top: 14, right: 80, rotate: '-8deg', size: 24 },
-      { name: 'star', color: '#fbbf24', top: 46, right: 34, rotate: '10deg', size: 24 },
-      { name: 'bookmark', color: '#e9d5ff', top: 8, right: 22, rotate: '-6deg', size: 22 },
-    ],
+    ilustracion: 'favoritos',
   },
 ];
 
-/** Funciones en camino (tarjeta informativa al final del home). */
-const NOVEDADES: { icono: keyof typeof Ionicons.glyphMap; texto: string }[] = [
-  { icono: 'trophy-outline', texto: 'Liga semanal con premios' },
-  { icono: 'book-outline', texto: 'Teoría PAES' },
-  { icono: 'timer-outline', texto: 'Simulacros PAES' },
-  { icono: 'chatbubbles-outline', texto: 'Tutor IA' },
+type TarjetaGrid = {
+  id: string;
+  titulo: string;
+  desc: string;
+  icono: keyof typeof Ionicons.glyphMap;
+  color: string;
+  ruta: Href;
+};
+
+const TARJETAS_CALC: TarjetaGrid[] = [
+  {
+    id: 'promedio-ponderado',
+    titulo: 'Promedio Ponderado',
+    desc: 'Calcula tu nota final con los pesos.',
+    icono: 'calculator',
+    color: '#f43f5e',
+    ruta: '/calculadoras/promedio-ponderado',
+  },
+  {
+    id: 'nem',
+    titulo: 'NEM y Puntaje PAES',
+    desc: 'Estima tu NEM y tu puntaje ponderado.',
+    icono: 'school',
+    color: '#a78bfa',
+    ruta: '/calculadoras/nem',
+  },
+  {
+    id: 'resolver-foto',
+    titulo: 'Resolver con foto',
+    desc: 'Saca una foto y obtén la solución paso a paso.',
+    icono: 'camera',
+    color: '#38bdf8',
+    ruta: '/resolver-foto',
+  },
+  {
+    id: 'nota-minima',
+    titulo: 'Nota Necesaria',
+    desc: 'Averigua la nota que necesitas para tu meta.',
+    icono: 'flash',
+    color: '#22d3ee',
+    ruta: '/calculadoras/nota-minima',
+  },
 ];
+
+const IDS_NIVELACION = new Set([1, 20, 21, 29]);
+
+function prioridadNivel(l: LeccionResumen): number {
+  if (IDS_NIVELACION.has(l.id)) return 0;
+  if (l.nivel === 'M1') return 1;
+  if (l.nivel === 'M2') return 2;
+  return 3;
+}
+
+/** Ilustración vectorial para el carrusel de banners. */
+function IlustracionBanner({ tipo }: { tipo: Banner['ilustracion'] }) {
+  if (tipo === 'paes') {
+    return (
+      <Svg width={104} height={106} viewBox="0 0 110 110">
+        <Defs>
+          <SvgGradient id="clipBg" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#ddd6fe" />
+            <Stop offset="1" stopColor="#8b5cf6" />
+          </SvgGradient>
+          <SvgGradient id="hatBg" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#a78bfa" />
+            <Stop offset="1" stopColor="#4c1d95" />
+          </SvgGradient>
+        </Defs>
+        {/* Tablero PAES */}
+        <Rect x={14} y={24} width={58} height={74} rx={11} fill="url(#clipBg)" opacity={0.92} />
+        <Rect x={31} y={18} width={24} height={11} rx={5} fill="#6d28d9" />
+        <Rect x={24} y={38} width={38} height={10} rx={4} fill="#5b21b6" opacity={0.85} />
+        <SvgText x={43} y={46} fill="#ffffff" fontSize={7.5} fontWeight="bold" textAnchor="middle">
+          PAES
+        </SvgText>
+        <Rect x={24} y={55} width={10} height={8} rx={2.5} fill="#6d28d9" />
+        <Rect x={38} y={57} width={22} height={4} rx={2} fill="#4c1d95" opacity={0.65} />
+        <Rect x={24} y={69} width={10} height={8} rx={2.5} fill="#6d28d9" />
+        <Rect x={38} y={71} width={18} height={4} rx={2} fill="#4c1d95" opacity={0.65} />
+        <Rect x={24} y={83} width={10} height={8} rx={2.5} fill="#6d28d9" />
+        <Rect x={38} y={85} width={20} height={4} rx={2} fill="#4c1d95" opacity={0.65} />
+        {/* Birrete */}
+        <Polygon points="76,12 106,24 76,36 46,24" fill="url(#hatBg)" />
+        <Rect x={62} y={30} width={28} height={11} rx={4} fill="#5b21b6" />
+        {/* Mini gráfico de barras */}
+        <Rect x={58} y={60} width={44} height={38} rx={9} fill="#1e1b4b" stroke="#a78bfa" strokeWidth={1.3} />
+        <Rect x={66} y={79} width={7} height={12} rx={2} fill="#818cf8" />
+        <Rect x={77} y={73} width={7} height={18} rx={2} fill="#a78bfa" />
+        <Rect x={88} y={66} width={7} height={25} rx={2} fill="#e9d5ff" />
+      </Svg>
+    );
+  }
+
+  if (tipo === 'calculadoras') {
+    return (
+      <Svg width={96} height={96} viewBox="0 0 100 100">
+        <Rect x={20} y={12} width={60} height={76} rx={12} fill="#312e81" stroke="#818cf8" strokeWidth={1.8} />
+        <Rect x={28} y={20} width={44} height={16} rx={5} fill="#0f172a" />
+        <SvgText x={66} y={32} fill="#38bdf8" fontSize={11} fontWeight="bold" textAnchor="end">
+          6.8
+        </SvgText>
+        {[0, 1, 2].map((r) =>
+          [0, 1, 2].map((c) => (
+            <Rect
+              key={`${r}-${c}`}
+              x={28 + c * 16}
+              y={44 + r * 13}
+              width={12}
+              height={9}
+              rx={3}
+              fill={r === 2 && c === 2 ? '#8b5cf6' : 'rgba(255,255,255,0.18)'}
+            />
+          ))
+        )}
+      </Svg>
+    );
+  }
+
+  return (
+    <Svg width={96} height={96} viewBox="0 0 100 100">
+      <Circle cx={50} cy={50} r={34} fill="rgba(244,114,182,0.18)" />
+      <Circle cx={50} cy={50} r={24} fill="rgba(244,114,182,0.28)" />
+      <Polygon
+        points="50,30 56,43 70,45 60,55 62,69 50,62 38,69 40,55 30,45 44,43"
+        fill="#fbbf24"
+      />
+    </Svg>
+  );
+}
+
+/** Mini ilustración de montaña con sendero luminoso (tarjeta Academia PAES). */
+function IlustracionAcademia() {
+  return (
+    <Svg width={92} height={86} viewBox="0 0 96 90">
+      <Defs>
+        <SvgGradient id="mtn" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#a78bfa" />
+          <Stop offset="1" stopColor="#312e81" />
+        </SvgGradient>
+      </Defs>
+      <Polygon points="4,86 30,44 56,86" fill="#312e81" opacity={0.75} />
+      <Polygon points="22,86 56,22 92,86" fill="url(#mtn)" />
+      {/* Banderín en la cima */}
+      <Rect x={55} y={8} width={2} height={16} fill="#e9d5ff" />
+      <Polygon points="57,8 71,13 57,18" fill="#c084fc" />
+      {/* Sendero con nodos */}
+      <Path
+        d="M 24 84 C 34 72, 68 74, 58 60 C 48 48, 42 42, 56 26"
+        stroke="#f5f3ff"
+        strokeWidth={2.4}
+        fill="none"
+        strokeLinecap="round"
+      />
+      <Circle cx={30} cy={78} r={4} fill="#e9d5ff" />
+      <Circle cx={56} cy={62} r={4.5} fill="#c084fc" stroke="#ffffff" strokeWidth={1.2} />
+      <Circle cx={49} cy={43} r={3.5} fill="#e9d5ff" />
+    </Svg>
+  );
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const colors = Colors.dark;
   const { width } = useWindowDimensions();
+  const [modo, setModo] = useState<ModoHome>('calculadoras');
   const [bannerActivo, setBannerActivo] = useState(0);
   const [mostrarOnboarding, setMostrarOnboarding] = useState(false);
+  const { usuario } = useSesion();
+  const [desafio, setDesafio] = useState<EstadoDesafio | null>(null);
+  const [lecciones, setLecciones] = useState<LeccionResumen[] | null>(null);
   const navigation = useNavigation();
 
+  useFocusEffect(
+    useCallback(() => {
+      if (!usuario) return;
+      let activo = true;
+      cargarDesafio()
+        .then((r) => activo && setDesafio(r))
+        .catch(() => {});
+      cargarLecciones()
+        .then((r) => activo && setLecciones(r))
+        .catch(() => {});
+      return () => {
+        activo = false;
+      };
+    }, [usuario])
+  );
+
+  const desafioVisible = usuario ? desafio : null;
+  const leccionesVisibles = usuario ? lecciones : null;
+
+  const resumenRuta = useMemo(() => {
+    if (!leccionesVisibles || leccionesVisibles.length === 0) return null;
+    const ordenadas = leccionesVisibles
+      .slice()
+      .sort((a, b) => prioridadNivel(a) - prioridadNivel(b) || a.orden - b.orden || a.id - b.id);
+    const hechas = ordenadas.filter((l) => l.completada).length;
+    const porcentaje = Math.round((hechas / ordenadas.length) * 100);
+    const actual = ordenadas.find((l) => !l.completada) ?? null;
+    return { hechas, total: ordenadas.length, porcentaje, actual };
+  }, [leccionesVisibles]);
+
   useEffect(() => {
-    // __DEV__: forzar siempre para poder revisarlo; en producción solo la primera vez.
     getOnboardingVisto().then((visto) => setMostrarOnboarding(__DEV__ || !visto));
   }, []);
 
-  // Ocultar la tab bar mientras el onboarding cubre la pantalla
+  // Mantener exactamente la tab bar actual (y ocultarla durante el onboarding)
   useEffect(() => {
     navigation.setOptions({
       tabBarStyle: mostrarOnboarding
@@ -132,439 +296,479 @@ export default function HomeScreen() {
     });
   }, [mostrarOnboarding, navigation, insets.bottom, colors]);
 
-  const bannerWidth = width - Spacing.four * 2;
+  const bannerWidth = Math.min(width, 600) - (Spacing.three + 4) * 2;
 
   const alCambiarBanner = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const index = Math.round(e.nativeEvent.contentOffset.x / bannerWidth);
-    setBannerActivo(index);
+    setBannerActivo(Math.max(0, Math.min(BANNERS.length - 1, index)));
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar style="light" />
-
-      {mostrarOnboarding && <Onboarding onListo={() => setMostrarOnboarding(false)} />}
-
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{
-          ...ContenidoCentrado,
-          paddingHorizontal: Spacing.four,
-          paddingTop: insets.top + Spacing.three,
-          paddingBottom: Spacing.four,
-          gap: Spacing.three,
-        }}
+        contentContainerStyle={[
+          styles.scroll,
+          ContenidoCentrado,
+          { paddingTop: insets.top + Spacing.two, paddingBottom: Spacing.six },
+        ]}
         showsVerticalScrollIndicator={false}>
-        {/* Header compacto: logo + nombre + notificaciones */}
-        <View style={styles.headerRow}>
-          <View style={styles.brandRow}>
-            <Image
-              source={require('../../assets/images/icon1.png')}
-              style={styles.brandMark}
-              resizeMode="contain"
-            />
+        {/* Header limpio */}
+        <View style={styles.header}>
+          <View style={styles.brand}>
+            <Image source={LOGO} style={styles.logo} />
             <Text style={styles.brandText}>CalculaPromedio</Text>
           </View>
-
           <CampanaNotificaciones />
         </View>
 
-        {/* Carrusel de banners */}
-        <FlatList
-          data={BANNERS}
-          keyExtractor={(item) => item.id}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={bannerWidth}
-          decelerationRate="fast"
-          onMomentumScrollEnd={alCambiarBanner}
-          renderItem={({ item }) => (
-            <View style={{ width: bannerWidth }}>
-              <LinearGradient
-                colors={item.gradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.banner}>
-                {/* Iconos decorativos */}
-                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                  {item.iconos.map((icono) => (
-                    <View
-                      key={`${item.id}-${icono.name}`}
-                      style={[
-                        styles.bannerDecor,
-                        {
-                          top: icono.top,
-                          right: icono.right,
-                          transform: [{ rotate: icono.rotate }],
-                        },
-                      ]}>
-                      <Ionicons name={icono.name} size={icono.size} color={icono.color} />
-                    </View>
-                  ))}
-                </View>
-
-                <View style={styles.bannerTextCol}>
-                  <Text style={styles.bannerTitle}>
-                    {item.titulo}{' '}
-                    <Text style={styles.bannerTitleAccent}>{item.tituloAcento}</Text>
-                  </Text>
-                  <Text style={styles.bannerSubtitle} numberOfLines={2}>
-                    {item.subtitulo}
-                  </Text>
-                </View>
-
-                <Pressable
-                  onPress={() => router.push(item.ruta)}
-                  hitSlop={6}
-                  style={({ pressed }) => [
-                    styles.bannerBtn,
-                    { opacity: pressed ? 0.85 : 1 },
-                  ]}>
-                  <Text style={styles.bannerBtnText}>{item.boton}</Text>
-                  <Ionicons name="chevron-forward" size={13} color="#ffffff" />
-                </Pressable>
-              </LinearGradient>
-            </View>
-          )}
-        />
-
-        {/* Dots del carrusel */}
-        <View style={styles.dotsRow}>
-          {BANNERS.map((banner, index) => (
-            <View
-              key={banner.id}
-              style={[
-                styles.dot,
-                {
-                  width: index === bannerActivo ? 18 : 6,
-                  backgroundColor:
-                    index === bannerActivo ? '#ffffff' : 'rgba(255,255,255,0.30)',
-                },
-              ]}
+        {/* Selector superior: Calculadoras | PAES Matemática */}
+        <View style={styles.segmentado}>
+          <Pressable
+            onPress={() => setModo('calculadoras')}
+            style={[styles.segBtn, modo === 'calculadoras' && styles.segBtnActivo]}>
+            <Ionicons
+              name="calculator-outline"
+              size={18}
+              color={modo === 'calculadoras' ? '#ffffff' : colors.textSecondary}
             />
-          ))}
-        </View>
+            <Text style={[styles.segTexto, modo === 'calculadoras' && styles.segTextoActivo]}>
+              Calculadoras
+            </Text>
+          </Pressable>
 
-        {/* Search pill */}
-        <View style={styles.searchPill}>
-          <Ionicons name="search" size={18} color="#94a3b8" />
-          <TextInput
-            placeholder="Buscar calculadora..."
-            placeholderTextColor="#94a3b8"
-            style={styles.searchInput}
-            onFocus={() => router.push('/calculadoras')}
-          />
-        </View>
-
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Calculadoras principales</Text>
-          <Pressable onPress={() => router.push('/calculadoras')} hitSlop={10}>
-            <View style={styles.verTodasRow}>
-              <Text style={styles.verTodasText}>Ver todas</Text>
-              <Ionicons name="chevron-forward" size={14} color="#a78bfa" />
-            </View>
+          <Pressable
+            onPress={() => setModo('paes')}
+            style={[styles.segBtn, modo === 'paes' && styles.segBtnActivo]}>
+            <Ionicons
+              name="school-outline"
+              size={18}
+              color={modo === 'paes' ? '#ffffff' : colors.textSecondary}
+            />
+            <Text style={[styles.segTexto, modo === 'paes' && styles.segTextoActivo]}>
+              PAES Matemática
+            </Text>
           </Pressable>
         </View>
 
-        <View style={{ gap: 10 }}>
-          {PRINCIPALES.map((calc, i) => {
-            const disponible = calc.ruta !== null;
-            const estilo = ESTILO_CARD[calc.id] ?? { icono: calc.icono, color: calc.colorIcon };
-            return (
-              <View key={calc.id} style={{ gap: 10 }}>
+        {modo === 'calculadoras' ? (
+          <>
+            {/* Carrusel de banners */}
+            <View style={{ gap: 10 }}>
+              <FlatList
+                data={BANNERS}
+                keyExtractor={(item) => item.id}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={alCambiarBanner}
+                renderItem={({ item }) => (
+                  <Pressable
+                    onPress={() => router.push(item.ruta)}
+                    style={({ pressed }) => [{ width: bannerWidth, opacity: pressed ? 0.92 : 1 }]}>
+                    <LinearGradient
+                      colors={item.gradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.banner}>
+                      <View style={styles.bannerIzq}>
+                        <Text style={styles.bannerTitulo}>
+                          {item.titulo}
+                          {'\n'}
+                          <Text style={styles.bannerAcento}>{item.tituloAcento}</Text>
+                        </Text>
+                        <Text style={styles.bannerSub} numberOfLines={2}>
+                          {item.subtitulo}
+                        </Text>
+                        <View style={styles.bannerCta}>
+                          <Text style={styles.bannerCtaTexto}>{item.boton}</Text>
+                          <Ionicons name="arrow-forward" size={14} color="#ffffff" />
+                        </View>
+                      </View>
+                      <IlustracionBanner tipo={item.ilustracion} />
+                    </LinearGradient>
+                  </Pressable>
+                )}
+              />
+              <View style={styles.puntos}>
+                {BANNERS.map((b, i) => (
+                  <View
+                    key={b.id}
+                    style={[styles.punto, i === bannerActivo ? styles.puntoActivo : styles.puntoInactivo]}
+                  />
+                ))}
+              </View>
+            </View>
+
+            {/* Buscador que abre el catálogo */}
+            <Pressable
+              onPress={() => router.push('/calculadoras')}
+              style={({ pressed }) => [styles.buscador, pressed && { opacity: 0.85 }]}>
+              <Ionicons name="search" size={18} color={colors.textMuted} />
+              <Text style={styles.buscadorPlaceholder}>Buscar calculadora, tema o herramienta…</Text>
+            </Pressable>
+
+            {/* Calculadoras principales en grilla 2x2 */}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Calculadoras principales</Text>
+              <Pressable
+                onPress={() => router.push('/calculadoras')}
+                hitSlop={8}
+                style={({ pressed }) => [styles.verTodas, pressed && { opacity: 0.7 }]}>
+                <Text style={styles.verTodasTexto}>Ver todas</Text>
+                <Ionicons name="arrow-forward" size={14} color="#a78bfa" />
+              </Pressable>
+            </View>
+
+            <View style={styles.listaCalc}>
+              {TARJETAS_CALC.map((t) => (
                 <Pressable
-                  disabled={!disponible}
-                  onPress={() => disponible && calc.ruta && router.push(calc.ruta)}
-                  style={({ pressed }) => [
-                    styles.card,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      opacity: !disponible ? 0.6 : pressed ? 0.85 : 1,
-                    },
-                  ]}>
+                  key={t.id}
+                  onPress={() => router.push(t.ruta)}
+                  style={({ pressed }) => [styles.paesRowCard, pressed && { opacity: 0.85 }]}>
                   <View
                     style={[
-                      styles.cardIcon,
-                      { backgroundColor: `${estilo.color}2e`, borderColor: `${estilo.color}59` },
+                      styles.paesRowIcono,
+                      { backgroundColor: `${t.color}24`, borderColor: `${t.color}4d` },
                     ]}>
-                    <Ionicons name={estilo.icono} size={22} color={estilo.color} />
+                    <Ionicons name={t.icono} size={22} color={t.color} />
                   </View>
-                  <View style={styles.cardTextCol}>
-                    <Text style={[styles.cardTitle, { color: colors.text }]}>{calc.nombre}</Text>
-                    <Text
-                      style={[styles.cardDesc, { color: colors.textMuted }]}
-                      numberOfLines={2}>
-                      {calc.descripcion.endsWith('.') ? calc.descripcion : `${calc.descripcion}.`}
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.paesRowTitulo}>{t.titulo}</Text>
+                    <Text style={styles.paesRowDesc} numberOfLines={2}>
+                      {t.desc}
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                 </Pressable>
+              ))}
+            </View>
 
-                {i === 0 && (
-                  <Pressable
-                    onPress={() => router.push('/resolver-foto')}
-                    style={({ pressed }) => [
-                      styles.card,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.border,
-                        opacity: pressed ? 0.85 : 1,
-                      },
-                    ]}>
-                    <View style={[styles.cardIcon, { backgroundColor: '#3b82f62e', borderColor: '#3b82f659' }]}>
-                      <Ionicons name="camera" size={22} color="#3b82f6" />
+            {/* Prepárate para la PAES — Academia PAES */}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Prepárate para la PAES</Text>
+              <Pressable
+                onPress={() => setModo('paes')}
+                hitSlop={8}
+                style={({ pressed }) => [styles.verTodas, pressed && { opacity: 0.7 }]}>
+                <Text style={styles.verTodasTexto}>Ir a la Academia</Text>
+                <Ionicons name="arrow-forward" size={14} color="#a78bfa" />
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={() => router.push('/ruta')}
+              style={({ pressed }) => [pressed && { opacity: 0.9 }]}>
+              <LinearGradient
+                colors={['#1e1b4b', '#171936', '#11152c']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.academiaCard}>
+                <IlustracionAcademia />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={styles.academiaTitulo}>Academia PAES</Text>
+                  <Text style={styles.academiaDesc} numberOfLines={2}>
+                    Lecciones interactivas, ejercicios y práctica para M1 y M2.
+                  </Text>
+                  <View style={styles.academiaProgreso}>
+                    <View style={styles.academiaBarra}>
+                      <View
+                        style={[
+                          styles.academiaRelleno,
+                          { width: `${Math.max(4, resumenRuta?.porcentaje ?? 0)}%` },
+                        ]}
+                      />
                     </View>
-                    <View style={styles.cardTextCol}>
-                      <Text style={[styles.cardTitle, { color: colors.text }]}>Resolver con foto</Text>
-                      <Text style={[styles.cardDesc, { color: colors.textMuted }]} numberOfLines={2}>
-                        Saca una foto a un ejercicio y obtén la solución paso a paso.
-                      </Text>
+                    <Text style={styles.academiaPct}>{resumenRuta?.porcentaje ?? 0}%</Text>
+                  </View>
+                </View>
+                <View style={styles.academiaFlecha}>
+                  <Ionicons name="arrow-forward" size={18} color="#e9d5ff" />
+                </View>
+              </LinearGradient>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            {/* Vista PAES Matemática */}
+            <Pressable
+              onPress={() => router.push('/ruta')}
+              style={({ pressed }) => [pressed && { opacity: 0.9 }]}>
+              <LinearGradient
+                colors={['#251b5a', '#1b1a42', '#131630']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.academiaHero}>
+                <IlustracionAcademia />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={styles.paesBadge}>RUTA DE APRENDIZAJE</Text>
+                  <Text style={styles.academiaTitulo} numberOfLines={2}>
+                    {resumenRuta?.actual ? resumenRuta.actual.titulo : 'Explora la Ruta PAES'}
+                  </Text>
+                  <Text style={styles.academiaDesc} numberOfLines={2}>
+                    {resumenRuta?.actual
+                      ? `${resumenRuta.actual.eje} · ${resumenRuta.hechas}/${resumenRuta.total} lecciones`
+                      : 'Más de 50 lecciones M1 y M2 paso a paso.'}
+                  </Text>
+                  <View style={styles.academiaProgreso}>
+                    <View style={styles.academiaBarra}>
+                      <View
+                        style={[
+                          styles.academiaRelleno,
+                          { width: `${Math.max(4, resumenRuta?.porcentaje ?? 0)}%` },
+                        ]}
+                      />
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                  </Pressable>
-                )}
+                    <Text style={styles.academiaPct}>{resumenRuta?.porcentaje ?? 0}%</Text>
+                  </View>
+                </View>
+                <View style={styles.academiaFlecha}>
+                  <Ionicons name="arrow-forward" size={18} color="#e9d5ff" />
+                </View>
+              </LinearGradient>
+            </Pressable>
+
+            {/* Desafío diario */}
+            <Pressable
+              onPress={() => router.push('/desafio')}
+              style={({ pressed }) => [styles.paesRowCard, { borderColor: 'rgba(251,146,60,0.42)' }, pressed && { opacity: 0.86 }]}>
+              <View style={[styles.paesRowIcono, { backgroundColor: 'rgba(251,146,60,0.18)', borderColor: 'rgba(251,146,60,0.42)' }]}>
+                <Ionicons name="flame" size={22} color="#fb923c" />
               </View>
-            );
-          })}
-        </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.paesRowTitulo}>Desafío diario</Text>
+                <Text style={styles.paesRowDesc} numberOfLines={2}>
+                  {desafioVisible?.completado
+                    ? `Hecho hoy: ${desafioVisible.resultado?.correctas}/${desafioVisible.resultado?.total} · racha de ${desafioVisible.racha} ${desafioVisible.racha === 1 ? 'día' : 'días'}`
+                    : desafioVisible && desafioVisible.racha > 0
+                      ? `Racha de ${desafioVisible.racha} ${desafioVisible.racha === 1 ? 'día' : 'días'}: no la pierdas`
+                      : '5 preguntas nuevas cada día. Suma días seguidos.'}
+                </Text>
+              </View>
+              <Ionicons
+                name={desafioVisible?.completado ? 'checkmark-circle' : 'chevron-forward'}
+                size={desafioVisible?.completado ? 24 : 18}
+                color={desafioVisible?.completado ? '#4ade80' : colors.textMuted}
+              />
+            </Pressable>
 
-        {/* Preparación PAES */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Prepara tu PAES</Text>
-        </View>
-        <Pressable
-          onPress={() => router.push('/banco')}
-          style={({ pressed }) => [
-            styles.card,
-            { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1 },
-          ]}>
-          <View style={[styles.cardIcon, { backgroundColor: '#7c3aed2e', borderColor: '#7c3aed59' }]}>
-            <Ionicons name="library" size={22} color="#a78bfa" />
-          </View>
-          <View style={styles.cardTextCol}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Banco de ejercicios</Text>
-            <Text style={[styles.cardDesc, { color: colors.textMuted }]} numberOfLines={2}>
-              Más de 800 preguntas PAES por eje, con solución paso a paso.
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-        </Pressable>
+            {/* Banco PAES + Mis errores + Simulador + Puntaje PAES (1 por fila) */}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Entrenamiento PAES</Text>
+            </View>
 
-        {/* Novedades: informativo, sin botón (no hay funciones pendientes "clicables") */}
-        <View style={styles.novedades}>
-          <View style={styles.novedadesHeader}>
-            <View style={styles.novedadesIcono}>
-              <Ionicons name="sparkles" size={18} color="#fbbf24" />
+            <View style={styles.listaCalc}>
+              {[
+                {
+                  id: 'banco',
+                  titulo: 'Banco PAES',
+                  desc: '+800 preguntas por eje, con solución paso a paso y Tutor IA.',
+                  icono: 'library' as const,
+                  color: '#a78bfa',
+                  ruta: '/banco' as Href,
+                },
+                {
+                  id: 'errores',
+                  titulo: 'Mis errores',
+                  desc: 'Repasa lo que fallaste y mira tus métricas por eje y subtema.',
+                  icono: 'refresh-circle' as const,
+                  color: '#f87171',
+                  ruta: '/errores' as Href,
+                },
+                {
+                  id: 'podio-ruta',
+                  titulo: 'Podio de la ruta',
+                  desc: 'Conoce a quienes han completado más lecciones entre todos los ejes.',
+                  icono: 'trophy-outline' as const,
+                  color: '#e7c675',
+                  ruta: '/ruta/podio' as Href,
+                },
+                {
+                  id: 'simulador',
+                  titulo: 'Simulador de postulación',
+                  desc: 'Calcula tu puntaje ponderado para tus carreras objetivo.',
+                  icono: 'analytics' as const,
+                  color: '#38bdf8',
+                  ruta: '/calculadoras/simulador-postulacion' as Href,
+                },
+                {
+                  id: 'puntaje-paes',
+                  titulo: 'Puntaje PAES',
+                  desc: 'Convierte tus respuestas correctas a puntaje oficial PAES.',
+                  icono: 'stats-chart' as const,
+                  color: '#34d399',
+                  ruta: '/calculadoras/puntaje-paes' as Href,
+                },
+              ].map((item) => (
+                <Pressable
+                  key={item.id}
+                  onPress={() => router.push(item.ruta)}
+                  style={({ pressed }) => [styles.paesRowCard, pressed && { opacity: 0.85 }]}>
+                  <View
+                    style={[
+                      styles.paesRowIcono,
+                      { backgroundColor: `${item.color}24`, borderColor: `${item.color}4d` },
+                    ]}>
+                    <Ionicons name={item.icono} size={22} color={item.color} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.paesRowTitulo}>{item.titulo}</Text>
+                    <Text style={styles.paesRowDesc} numberOfLines={2}>
+                      {item.desc}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                </Pressable>
+              ))}
             </View>
-            <Text style={styles.novedadesTitulo}>Se vienen novedades</Text>
-          </View>
-          {NOVEDADES.map((n) => (
-            <View key={n.texto} style={styles.novedadFila}>
-              <Ionicons name={n.icono} size={18} color="#a5b4fc" />
-              <Text style={styles.novedadTexto}>{n.texto}</Text>
-            </View>
-          ))}
-        </View>
+          </>
+        )}
       </ScrollView>
+
+      {mostrarOnboarding && <Onboarding onListo={() => setMostrarOnboarding(false)} />}
     </View>
   );
 }
 
+const colors = Colors.dark;
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  headerRow: {
+  container: { flex: 1 },
+  scroll: { paddingHorizontal: Spacing.three + 4, gap: Spacing.three },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 38, height: 38, borderRadius: 11 },
+  brandText: { color: '#ffffff', fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },
+  segmentado: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  brandMark: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandMarkText: {
-    color: '#ffffff',
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  brandText: {
-    color: '#ffffff',
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  banner: {
-    borderRadius: 20,
-    padding: 18,
-    minHeight: 140,
-    justifyContent: 'space-between',
-    overflow: 'hidden',
-  },
-  bannerDecor: {
-    position: 'absolute',
-    opacity: 0.9,
-  },
-  bannerTextCol: {
-    maxWidth: '62%',
-    gap: 6,
-  },
-  bannerTitle: {
-    color: '#ffffff',
-    fontSize: 19,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-    lineHeight: 24,
-  },
-  bannerTitleAccent: {
-    color: '#a78bfa',
-    fontWeight: '800',
-  },
-  bannerSubtitle: {
-    color: '#cbd5e1',
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  bannerBtn: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    backgroundColor: '#7c3aed',
+    padding: 4,
     borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  bannerBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  dotsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: -Spacing.two,
-  },
-  dot: {
-    height: 6,
-    borderRadius: 3,
-  },
-  searchPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderColor: colors.border,
   },
-  searchInput: {
+  segBtn: {
     flex: 1,
-    color: '#ffffff',
-    fontSize: 14,
-    paddingVertical: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 10,
+    borderRadius: 999,
   },
+  segBtnActivo: { backgroundColor: '#7c5ce6' },
+  segTexto: { color: colors.textSecondary, fontSize: 13.5, fontWeight: '700' },
+  segTextoActivo: { color: '#ffffff', fontWeight: '800' },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 18,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(139,92,246,0.35)',
+    gap: 8,
+  },
+  bannerIzq: { flex: 1, gap: 8 },
+  bannerTitulo: { color: '#ffffff', fontSize: 19, fontWeight: '800', lineHeight: 24, letterSpacing: -0.3 },
+  bannerAcento: { color: '#c4b5fd' },
+  bannerSub: { color: '#cbd5e1', fontSize: 12.5, lineHeight: 17 },
+  bannerCta: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#7c5ce6',
+  },
+  bannerCtaTexto: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
+  puntos: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  punto: { height: 6, borderRadius: 3 },
+  puntoActivo: { width: 18, backgroundColor: '#8b5cf6' },
+  puntoInactivo: { width: 6, backgroundColor: 'rgba(148,163,184,0.35)' },
+  buscador: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  buscadorPlaceholder: { color: colors.textMuted, fontSize: 13.5 },
   sectionHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    marginTop: 2,
   },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  verTodasRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  verTodasText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#a78bfa',
-  },
-  card: {
+  sectionTitle: { color: '#ffffff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
+  verTodas: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  verTodasTexto: { color: '#a78bfa', fontSize: 13, fontWeight: '700' },
+  listaCalc: { gap: 10 },
+  academiaCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 14,
-    height: 84,
-    borderRadius: 14,
+    padding: 14,
+    borderRadius: 20,
     borderWidth: 1,
+    borderColor: 'rgba(139,92,246,0.35)',
   },
-  cardIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
+  academiaHero: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  cardTextCol: {
-    flex: 1,
-    gap: 2,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  cardDesc: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  novedades: {
-    marginTop: Spacing.two,
+    gap: 12,
     padding: 16,
-    gap: 12,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(129,140,248,0.30)',
-    backgroundColor: 'rgba(99,102,241,0.10)',
+    borderColor: 'rgba(139,92,246,0.42)',
   },
-  novedadesHeader: {
+  paesBadge: { color: '#c4b5fd', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 },
+  academiaTitulo: { color: '#ffffff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
+  academiaDesc: { color: colors.textSecondary, fontSize: 12.5, lineHeight: 17 },
+  academiaProgreso: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  academiaBarra: {
+    flex: 1,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    overflow: 'hidden',
+  },
+  academiaRelleno: { height: 7, borderRadius: 4, backgroundColor: '#a78bfa' },
+  academiaPct: { color: colors.textSecondary, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  academiaFlecha: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(139,92,246,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(167,139,250,0.40)',
+  },
+  paesRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  novedadesIcono: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: 'rgba(251,191,36,0.15)',
+  paesRowIcono: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  novedadesTitulo: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  novedadFila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingLeft: 4,
-  },
-  novedadTexto: {
-    color: '#cbd5e1',
-    fontSize: 13,
-    fontWeight: '500',
-  },
+  paesRowTitulo: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
+  paesRowDesc: { color: colors.textMuted, fontSize: 12.5, lineHeight: 17 },
 });

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BotonGoogle } from '@/components/cuenta/boton-google';
 import { BotonEnviar, CampoTexto, EnlaceAlternativo, ErrorGeneral } from '@/components/cuenta/campos';
 import { FondoDecorativo } from '@/components/cuenta/fondo';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
@@ -126,6 +127,7 @@ export default function LoginScreen() {
             {errorGeneral && <ErrorGeneral mensaje={errorGeneral} />}
 
             <BotonEnviar label="Iniciar sesión" onPress={enviar} cargando={cargando} />
+            <BotonGoogle onError={setErrorGeneral} />
           </View>
 
           <EnlaceAlternativo

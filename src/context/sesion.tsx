@@ -35,6 +35,8 @@ type SesionContextValue = {
     password: string;
     password_confirmation: string;
   }) => Promise<void>;
+  /** Entra (o crea la cuenta) con el id_token de Google. Devuelve true si la cuenta es nueva. */
+  iniciarSesionConGoogle: (idToken: string) => Promise<boolean>;
   cerrarSesion: () => Promise<void>;
   eliminarCuenta: () => Promise<void>;
   actualizarUsuario: (datos: Partial<Pick<Usuario, 'nombre' | 'telefono' | 'como_nos_conociste'>>) => Promise<void>;
@@ -109,6 +111,18 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const iniciarSesionConGoogle = useCallback(async (idToken: string) => {
+    const { token, user, es_nuevo } = await apiFetch<RespuestaAuth & { es_nuevo: boolean }>('/auth/google', {
+      method: 'POST',
+      auth: false,
+      body: { id_token: idToken },
+    });
+    await guardarToken(token);
+    usuarioRef.current = user;
+    setUsuario(user);
+    return es_nuevo;
+  }, []);
+
   const cerrarSesion = useCallback(async () => {
     try {
       await apiFetch('/logout', { method: 'POST' });
@@ -139,6 +153,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         cargando,
         iniciarSesion,
         crearCuenta,
+        iniciarSesionConGoogle,
         cerrarSesion,
         eliminarCuenta,
         actualizarUsuario,

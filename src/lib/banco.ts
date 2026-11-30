@@ -13,6 +13,23 @@ export type EjeBanco = {
   correctas: number;
 };
 
+/** Preguntas falladas y pendientes de repasar, por eje. */
+export type MetricasEje = { eje: string; respondidas: number; correctas: number; acierto: number };
+
+export type ErroresBanco = {
+  /** Preguntas falladas pendientes de repasar. */
+  total: number;
+  por_eje: { eje: string; total: number }[];
+  metricas: {
+    respondidas: number;
+    correctas: number;
+    acierto: number;
+    por_eje: MetricasEje[];
+    por_dificultad: (Omit<MetricasEje, 'eje'> & { dificultad: Dificultad })[];
+    subtemas_debiles: { eje: string; subtema: string; respondidas: number; falladas: number }[];
+  };
+};
+
 export type Alternativa = { id: number; texto: string };
 
 export type PreguntaBanco = {
@@ -61,6 +78,14 @@ function query(params: Record<string, string | number | null | undefined>): stri
   return partes.length ? `?${partes.join('&')}` : '';
 }
 
+/** Valor de `eje` para repasar errores de todos los ejes a la vez. */
+export const EJE_TODOS = 'todos';
+
+/** Cuántas preguntas tiene falladas el usuario, total y por eje. */
+export function cargarErrores(): Promise<ErroresBanco> {
+  return apiFetch<ErroresBanco>('/banco/errores');
+}
+
 /** Ejes del banco con su cantidad por dificultad y el progreso del usuario. */
 export async function cargarEjes(nivel?: Nivel | null): Promise<EjeBanco[]> {
   const r = await apiFetch<{ data: EjeBanco[] }>(`/banco/temas${query({ nivel })}`);
@@ -73,8 +98,20 @@ export async function cargarPractica(
   filtros: FiltrosBanco,
   cantidad = 10,
   /** Ids ya mostrados en esta práctica: se piden "más" sin repetirlos. */
-  excluir: number[] = []
+  excluir: number[] = [],
+  /** Solo las preguntas que el usuario tiene falladas (`eje` 'todos' = de cualquier eje). */
+  soloErrores = false
 ): Promise<PreguntaBanco[]> {
+  if (soloErrores) {
+    const r = await apiFetch<{ data: PreguntaBanco[] }>(
+      `/banco/errores/practica${query({
+        eje: eje === EJE_TODOS ? null : eje,
+        cantidad,
+        excluir: excluir.join(','),
+      })}`
+    );
+    return r.data;
+  }
   const r = await apiFetch<{ data: PreguntaBanco[] }>(
     `/banco/temas/${encodeURIComponent(eje)}/practica${query({
       nivel: filtros.nivel,

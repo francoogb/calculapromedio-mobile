@@ -97,3 +97,27 @@ export function getOnboardingVisto(): Promise<boolean> {
 export async function marcarOnboardingVisto(): Promise<void> {
   await escribirJSON(KEY_ONBOARDING, true);
 }
+
+// ── Avance intermedio de lecciones en la ruta ────────────────
+
+const KEY_AVANCE_RUTA = 'avance_ruta:v1';
+
+export async function getAvanceLeccion(leccionId: number): Promise<number> {
+  const mapa = await leerJSON<Record<string, number>>(KEY_AVANCE_RUTA, {});
+  const valor = mapa[String(leccionId)];
+  return typeof valor === 'number' && valor >= 0 ? valor : 0;
+}
+
+export async function guardarAvanceLeccion(leccionId: number, indice: number): Promise<void> {
+  const mapa = await leerJSON<Record<string, number>>(KEY_AVANCE_RUTA, {});
+  mapa[String(leccionId)] = indice;
+  await escribirJSON(KEY_AVANCE_RUTA, mapa);
+}
+
+export async function limpiarAvanceLeccion(leccionId: number): Promise<void> {
+  const mapa = await leerJSON<Record<string, number>>(KEY_AVANCE_RUTA, {});
+  if (String(leccionId) in mapa) {
+    delete mapa[String(leccionId)];
+    await escribirJSON(KEY_AVANCE_RUTA, mapa);
+  }
+}

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
@@ -6,6 +7,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnilloProgreso } from '@/components/banco/anillo-progreso';
+import Svg, { Circle } from 'react-native-svg';
+import { PaisajeZona } from '@/components/ruta/paisaje-zona';
 import { RequiereCuenta } from '@/components/banco/requiere-cuenta';
 import { CabeceraCuenta } from '@/components/cuenta/campos';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
@@ -128,21 +131,32 @@ export default function BancoScreen() {
         contentContainerStyle={[styles.scroll, ContenidoCentrado, { paddingBottom: insets.bottom + Spacing.five }]}
         showsVerticalScrollIndicator={false}>
         {/* Resumen de avance */}
-        <View style={styles.resumen}>
+        <LinearGradient colors={['#25244e', '#182036', colors.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.resumen}>
+          <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
+            <Svg width="100%" height="100%" viewBox="0 0 360 135" preserveAspectRatio="xMaxYMax slice">
+              <Circle cx={183} cy={19} r={1.2} fill="#d9ddff" />
+              <Circle cx={214} cy={36} r={0.8} fill="#aebfea" />
+              <Circle cx={281} cy={13} r={1} fill="#dad7ff" />
+              <PaisajeZona ancho={360} y={7} zona={2} espejo />
+            </Svg>
+            <LinearGradient colors={['#191e39', 'rgba(25,30,57,0.78)', 'transparent']} locations={[0, 0.43, 1]}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+          </View>
           <View style={{ flex: 1, gap: 4 }}>
+            <Text style={styles.resumenEtiqueta}>Tu avance{nivel ? ` · ${nivel}` : ''}</Text>
             <Text style={styles.resumenTitulo}>
-              {ejes ? `${resueltas} de ${totalPreguntas} resueltas` : 'Tu avance'}
+              {ejes ? `${resueltas} de ${totalPreguntas}` : '—'}
             </Text>
             <Text style={styles.resumenTexto}>
               {!ejes
                 ? 'Cargando…'
                 : resueltas > 0
-                  ? `${aciertos}% de aciertos`
+                  ? `Preguntas resueltas · ${aciertos}% de aciertos`
                   : 'Elige un eje para empezar tu primera tanda.'}
             </Text>
           </View>
-          <AnilloProgreso porcentaje={avance} tamano={56} grosor={5} />
-        </View>
+          {ejes && <AnilloProgreso porcentaje={avance} tamano={62} grosor={5} />}
+        </LinearGradient>
 
         {/* Filtros */}
         <View style={styles.filtros}>
@@ -161,6 +175,7 @@ export default function BancoScreen() {
           <ActivityIndicator color="#a78bfa" style={{ marginTop: Spacing.five }} />
         ) : (
           <View style={{ gap: 10 }}>
+            <Text style={styles.seccionTitulo}>Practicar por eje</Text>
             {ejes.map((e) => {
               const n = cantidad(e);
               const pct = e.total > 0 ? (e.respondidas / e.total) * 100 : 0;
@@ -169,14 +184,16 @@ export default function BancoScreen() {
                 <Pressable
                   key={e.eje}
                   disabled={n === 0}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: n === 0 }}
                   onPress={() => empezar(e.eje)}
                   style={({ pressed }) => [
                     styles.card,
-                    { borderColor: `${color}59`, opacity: n === 0 ? 0.5 : pressed ? 0.85 : 1 },
+                    { opacity: n === 0 ? 0.55 : pressed ? 0.85 : 1 },
                   ]}>
-                  <View style={[styles.cardIcono, { backgroundColor: `${color}2e`, borderColor: `${color}59` }]}>
+                  <LinearGradient colors={[`${color}47`, '#1a203a']} style={[styles.cardIcono, { borderColor: `${color}80` }]}>
                     <Ionicons name={ICONO_EJE[e.eje] ?? 'book-outline'} size={22} color={color} />
-                  </View>
+                  </LinearGradient>
                   <View style={styles.cardTexto}>
                     <Text style={styles.cardTitulo}>{e.eje}</Text>
                     <Text style={styles.cardDesc}>
@@ -186,8 +203,9 @@ export default function BancoScreen() {
                       {e.respondidas} resueltas
                       {e.respondidas > 0 ? ` · ${e.correctas} correctas` : ''}
                     </Text>
+                    <View style={styles.barra}><View style={{ height: '100%', width: `${Math.min(100, pct)}%`, backgroundColor: color }} /></View>
                   </View>
-                  <AnilloProgreso porcentaje={pct} color={color} />
+                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                 </Pressable>
               );
             })}
@@ -202,6 +220,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, gap: Spacing.three },
   resumen: {
+    minHeight: 132,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
@@ -211,7 +231,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(129,140,248,0.30)',
     backgroundColor: 'rgba(99,102,241,0.10)',
   },
-  resumenTitulo: { color: colors.text, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  resumenEtiqueta: { color: '#c7d2fe', fontSize: 13, fontWeight: '600' },
+  resumenTitulo: { color: colors.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.6 },
+  seccionTitulo: { color: colors.text, fontSize: 18, fontWeight: '700', marginBottom: 2 },
+  barra: { height: 4, marginTop: 5, backgroundColor: colors.backgroundSelected, borderRadius: 2, overflow: 'hidden' },
   resumenTexto: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
   filtros: {
     gap: 14,
@@ -234,7 +257,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(255,255,255,0.06)',
   },
-  segmento: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: 9 },
+  segmento: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 9 },
   segmentoTexto: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   segmentoTextoActivo: { color: '#ffffff', fontWeight: '800' },
   card: {
@@ -250,7 +273,7 @@ const styles = StyleSheet.create({
   cardIcono: {
     width: 46,
     height: 46,
-    borderRadius: 12,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,

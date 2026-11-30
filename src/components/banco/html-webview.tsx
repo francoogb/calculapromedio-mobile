@@ -39,6 +39,16 @@ const CSS_OSCURO = `
   svg, img { background: #ffffff; border-radius: 8px; padding: 6px; }
 `;
 
+const CSS_PREGUNTA = `
+  body { color: #e2e8f0; }
+  :where(p, span, div, li, strong, b, em, i, th, td, h1, h2, h3, h4, small, font, sup, sub):not(svg *) { color: inherit !important; }
+  [style*="background"]:not(svg, svg *, img) { background-color: transparent !important; }
+  th, td { border-color: #505975; }
+  th, blockquote { background: #293149; }
+  .q-ask { background: #30294b !important; color: #ede9fe !important; }
+  svg, img { background-color: #f1f4fa; border-radius: 8px; }
+`;
+
 /** Avisa a React Native la altura real del contenido (también cuando cargan las imágenes). */
 const MEDIR = `
   (function () {
@@ -63,7 +73,7 @@ type Props = {
   /** Altura inicial mientras se mide el contenido. */
   alturaMinima?: number;
   /** «oscuro» para mostrarlo sobre un panel oscuro (soluciones). */
-  tema?: 'claro' | 'oscuro';
+  tema?: 'claro' | 'oscuro' | 'pregunta';
 };
 
 export function HtmlWebView({ html, svg, imagenUrl, alturaMinima = 60, tema = 'claro' }: Props) {
@@ -72,7 +82,7 @@ export function HtmlWebView({ html, svg, imagenUrl, alturaMinima = 60, tema = 'c
   const documento = useMemo(
     () => `<!doctype html><html><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-      <style>${CSS}${tema === 'oscuro' ? CSS_OSCURO : ''}</style></head><body>
+      <style>${CSS}${tema === 'pregunta' ? CSS_PREGUNTA : tema === 'oscuro' ? CSS_OSCURO : ''}</style></head><body>
       ${html}${svg ?? ''}${imagenUrl ? `<img src="${imagenUrl}" alt="">` : ''}
       </body></html>`,
     [html, svg, imagenUrl, tema]

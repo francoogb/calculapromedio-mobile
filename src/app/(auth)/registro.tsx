@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BotonGoogle } from '@/components/cuenta/boton-google';
 import { BotonEnviar, BotonVolver, CampoTexto, EnlaceAlternativo, ErrorGeneral } from '@/components/cuenta/campos';
 import { AceptacionLegal } from '@/components/cuenta/enlaces-legales';
 import { FondoDecorativo } from '@/components/cuenta/fondo';
@@ -156,6 +157,7 @@ export default function RegistroScreen() {
             {errorGeneral && <ErrorGeneral mensaje={errorGeneral} />}
 
             <BotonEnviar label="Crear cuenta" onPress={enviar} cargando={cargando} />
+            <BotonGoogle onError={setErrorGeneral} />
             <AceptacionLegal />
           </View>
 

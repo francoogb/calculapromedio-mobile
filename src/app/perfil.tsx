@@ -16,6 +16,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Svg from 'react-native-svg';
+import { MedallasPerfil } from '@/components/ruta/medallas-perfil';
+import { PaisajeZona } from '@/components/ruta/paisaje-zona';
 import { Colors, ContenidoCentrado, MaxContentWidth, Spacing } from '@/constants/theme';
 import { CampanaNotificaciones } from '@/components/notificaciones/campana';
 import { useSesion } from '@/context/sesion';
@@ -123,7 +126,7 @@ export default function PerfilScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: '#060919' }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar style="light" />
 
       {/* TOP BAR: Logo + CalculaPromedio + Settings */}
@@ -147,11 +150,15 @@ export default function PerfilScreen() {
         showsVerticalScrollIndicator={false}>
         {/* HERO CARD DE PERFIL */}
         <LinearGradient
-          colors={['#101a45', '#0f1435', '#090d24']}
+          colors={['#29264e', '#19243b', '#121b30']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroCard}>
-          <View style={styles.heroGlowEffect} />
+          <View pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
+            <Svg width="100%" height="100%" viewBox="0 0 360 140" preserveAspectRatio="xMaxYMax meet" opacity={0.42}>
+              <PaisajeZona ancho={360} y={26} zona={2} espejo />
+            </Svg>
+          </View>
 
           <View style={styles.heroContentRow}>
             {/* Avatar: iniciales con cuenta; ícono de persona sin cuenta (no hay nombre) */}
@@ -181,6 +188,8 @@ export default function PerfilScreen() {
             <View style={styles.userInfoCol}>
               {usuario ? (
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Editar perfil"
                   onPress={() => router.push('/editar-perfil')}
                   style={styles.nameRow}>
                   <Text style={styles.userName}>{nombreMostrado}</Text>
@@ -201,79 +210,39 @@ export default function PerfilScreen() {
               </View>
             </View>
 
-            {/* Birrete 3D decorativo a la derecha */}
-            <View style={styles.capDecorWrap} pointerEvents="none">
-              <View style={styles.capGlow} />
-              <Ionicons name="school" size={54} color="#6366f1" style={{ opacity: 0.85 }} />
-            </View>
           </View>
         </LinearGradient>
 
-        {/* 4 STATS CARDS EN GRILLA HORIZONTAL */}
-        <View style={styles.statsRow}>
-          {/* Card 1: Calculadoras utilizadas */}
-          <View style={styles.statBox}>
-            <View style={[styles.statIconWrap, { backgroundColor: 'rgba(236, 72, 153, 0.15)' }]}>
-              <Ionicons name="calculator" size={18} color="#ec4899" />
-            </View>
-            <Text style={styles.statNumber}>{historialCount}</Text>
-            <Text style={styles.statDesc}>Calculadoras{'\n'}utilizadas</Text>
-          </View>
-
-          {/* Card 2: Ejercicios resueltos */}
-          <View style={styles.statBox}>
-            <View style={[styles.statIconWrap, { backgroundColor: 'rgba(6, 182, 212, 0.15)' }]}>
-              <Ionicons name="camera" size={18} color="#06b6d4" />
-            </View>
-            <Text style={styles.statNumber}>{ejerciciosCount}</Text>
-            <Text style={styles.statDesc}>Ejercicios{'\n'}resueltos</Text>
-          </View>
-
-          {/* Card 3: Favoritos guardados */}
-          <View style={styles.statBox}>
-            <View style={[styles.statIconWrap, { backgroundColor: 'rgba(244, 63, 94, 0.15)' }]}>
-              <Ionicons name="heart" size={18} color="#f43f5e" />
-            </View>
-            <Text style={styles.statNumber}>{favoritosCount}</Text>
-            <Text style={styles.statDesc}>Favoritos{'\n'}guardados</Text>
-          </View>
-
-          {/* Card 4: Días de uso */}
-          <View style={styles.statBox}>
-            <View style={[styles.statIconWrap, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-              <Ionicons name="bar-chart" size={18} color="#10b981" />
-            </View>
-            <Text style={styles.statNumber}>{diasUso}</Text>
-            <Text style={styles.statDesc}>Días de{'\n'}uso</Text>
+        <View style={styles.accountSection}>
+          <Text style={styles.sectionHeaderTitle}>Mi actividad</Text>
+          <View style={styles.activityPanel}>
+            {([
+              ['checkmark-circle-outline', ejerciciosCount, 'Ejercicios resueltos'],
+              ['calculator-outline', historialCount, 'Calculadoras utilizadas'],
+              ['heart-outline', favoritosCount, 'Favoritos guardados'],
+              ['calendar-outline', diasUso, 'Días de uso'],
+            ] as const).map(([icono, valor, etiqueta], indice) => (
+              <View
+                key={etiqueta}
+                style={[styles.activityRow, indice > 0 && styles.activityDivider]}
+                accessible
+                accessibilityLabel={`${etiqueta}: ${valor}`}>
+                <Ionicons name={icono} size={19} color="#b9adff" />
+                <Text style={styles.activityLabel}>{etiqueta}</Text>
+                <Text style={styles.activityValue}>{valor}</Text>
+              </View>
+            ))}
           </View>
         </View>
 
-        {/* TARJETA: INVITAR A UN COMPAÑERO */}
-        <LinearGradient
-          colors={['#171c3d', '#111634']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.compartirCard}>
-          <View style={styles.compartirIcono}>
-            <Ionicons name="share-social" size={24} color="#818cf8" />
-          </View>
+        {usuario && <MedallasPerfil key={usuario.id} />}
 
-          <View style={styles.compartirTexto}>
-            <Text style={styles.compartirTag}>COMPARTE</Text>
-            <Text style={styles.compartirTitulo}>Invita a un compañero</Text>
-            <Text style={styles.compartirSub}>Cuéntale a un amigo que usa CalculaPromedio.</Text>
-          </View>
-
-          <Pressable
-            onPress={compartirApp}
-            style={({ pressed }) => [
-              styles.compartirBtn,
-              { opacity: pressed ? 0.85 : 1 },
-            ]}>
-            <Text style={styles.compartirBtnTexto}>Compartir</Text>
-            <Ionicons name="chevron-forward" size={13} color="#ffffff" />
-          </Pressable>
-        </LinearGradient>
+        <Pressable accessibilityRole="button" onPress={compartirApp}
+          style={({ pressed }) => [styles.compartirCard, pressed && { opacity: 0.8 }]}>
+          <Ionicons name="share-social-outline" size={22} color="#b9adff" />
+          <Text style={styles.compartirTitulo}>Invita a un compañero</Text>
+          <Ionicons name="chevron-forward" size={18} color="#b9adff" />
+        </Pressable>
 
         {/* SECCIÓN: MI CUENTA */}
         <View style={styles.accountSection}>
@@ -443,15 +412,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
-  heroGlowEffect: {
-    position: 'absolute',
-    top: -30,
-    right: -30,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: 'rgba(124, 58, 237, 0.25)',
-  },
   heroContentRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -500,6 +460,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   userName: {
+    flexShrink: 1,
     color: '#ffffff',
     fontSize: 18,
     fontWeight: '800',
@@ -526,109 +487,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-  capDecorWrap: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingLeft: 4,
-  },
-  capGlow: {
-    position: 'absolute',
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(99, 102, 241, 0.3)',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statBox: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+  activityPanel: {
+    backgroundColor: '#181e30',
+    borderColor: '#31394f',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 104,
-  },
-  statIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  statNumber: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '900',
-    marginBottom: 2,
-  },
-  statDesc: {
-    color: '#94a3b8',
-    fontSize: 10,
-    fontWeight: '600',
-    textAlign: 'center',
-    lineHeight: 13,
-  },
-  compartirCard: {
     borderRadius: 18,
-    padding: Spacing.three,
+    paddingHorizontal: 16,
+  },
+  activityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    paddingVertical: 10,
   },
-  compartirIcono: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  activityDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#38405a' },
+  activityLabel: { flex: 1, color: '#ced6e6', fontSize: 14, lineHeight: 20 },
+  activityValue: { color: colors.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  compartirCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16,
+    backgroundColor: '#24233c', borderRadius: 16, borderWidth: 1, borderColor: '#413b60',
   },
-  compartirTexto: {
-    flex: 1,
-    gap: 2,
-  },
-  compartirTag: {
-    color: '#818cf8',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  compartirTitulo: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  compartirSub: {
-    color: '#94a3b8',
-    fontSize: 11,
-    lineHeight: 14,
-  },
-  compartirBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#4f46e5',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  compartirBtnTexto: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  compartirTitulo: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '700' },
   accountSection: {
     gap: 10,
     marginTop: 4,
@@ -640,7 +519,7 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   menuCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: '#181e30',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
@@ -671,18 +550,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   menuDesc: {
-    color: '#64748b',
-    fontSize: 11,
+    color: '#adb9cf',
+    fontSize: 13,
   },
   logoutCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 14,
-    backgroundColor: 'rgba(239, 68, 68, 0.06)',
+    backgroundColor: '#181e30',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.15)',
+    borderColor: '#343b56',
     marginTop: 4,
   },
   logoutIconBox: {

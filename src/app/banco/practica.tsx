@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Linking,
   Pressable,
   ScrollView,
@@ -23,6 +24,7 @@ import { ApiError } from '@/lib/api';
 import {
   cargarPractica,
   COLOR_EJE,
+  EJE_TODOS,
   COLOR_EJE_DEFECTO,
   ICONO_EJE,
   responderPregunta,
@@ -60,7 +62,12 @@ function textoCorto(html: string): string {
 /** Tanda de práctica: puedes moverte entre las preguntas y dejar alguna sin responder. */
 export default function PracticaScreen() {
   const { usuario, cargando: cargandoSesion } = useSesion();
-  const { eje, nivel, dificultad } = useLocalSearchParams<{ eje: string; nivel?: Nivel; dificultad?: Dificultad }>();
+  const { eje, nivel, dificultad, modo } = useLocalSearchParams<{
+    eje: string;
+    nivel?: Nivel;
+    dificultad?: Dificultad;
+    modo?: string;
+  }>();
   // Cambiar la key reinicia la tanda completa ("Otra tanda")
   const [tanda, setTanda] = useState(0);
 
@@ -73,6 +80,7 @@ export default function PracticaScreen() {
       eje={eje}
       nivel={nivel}
       dificultad={dificultad}
+      soloErrores={modo === 'errores'}
       onOtraTanda={() => setTanda((n) => n + 1)}
     />
   );
@@ -134,11 +142,13 @@ function Tanda({
   eje,
   nivel,
   dificultad,
+  soloErrores,
   onOtraTanda,
 }: {
   eje: string;
   nivel?: Nivel;
   dificultad?: Dificultad;
+  soloErrores: boolean;
   onOtraTanda: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -158,16 +168,33 @@ function Tanda({
   const [tutorAbierto, setTutorAbierto] = useState(false);
   const scroll = useRef<ScrollView>(null);
 
+  /** Repasando errores se vuelve a «Mis errores» (no al hub del banco, que queda debajo en la pila). */
+  const salir = useCallback(() => {
+    if (soloErrores) router.replace('/errores');
+    else router.back();
+  }, [soloErrores]);
+
+  useEffect(() => {
+    if (!soloErrores) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      salir();
+      return true;
+    });
+    return () => sub.remove();
+  }, [soloErrores, salir]);
+
   useEffect(() => {
     let activo = true;
-    cargarPractica(eje, { nivel, dificultad })
+    cargarPractica(eje, { nivel, dificultad }, 10, [], soloErrores)
       .then((r) => activo && setPreguntas(r))
       .catch(
         (e) =>
           activo &&
           setError(
             e instanceof ApiError && e.status === 404
-              ? 'No hay ejercicios con esos filtros.'
+              ? soloErrores
+                ? '¡No tienes errores pendientes! Sigue practicando.'
+                : 'No hay ejercicios con esos filtros.'
               : e instanceof ApiError
                 ? e.message
                 : 'No pudimos cargar los ejercicios.'
@@ -176,9 +203,10 @@ function Tanda({
     return () => {
       activo = false;
     };
-  }, [eje, nivel, dificultad]);
+  }, [eje, nivel, dificultad, soloErrores]);
 
-  const colorEje = COLOR_EJE[eje] ?? COLOR_EJE_DEFECTO;
+  const colorEje = soloErrores && eje === EJE_TODOS ? '#f87171' : (COLOR_EJE[eje] ?? COLOR_EJE_DEFECTO);
+  const titulo = !soloErrores ? eje : eje === EJE_TODOS ? 'Repasar errores' : `Errores · ${eje}`;
   const total = preguntas?.length ?? 0;
   const pregunta = preguntas?.[indice];
   const registro = pregunta ? registros[pregunta.id] : undefined;
@@ -234,7 +262,13 @@ function Tanda({
     setCargandoMas(true);
     setError(null);
     try {
-      const nuevas = await cargarPractica(eje, { nivel, dificultad }, 10, preguntas.map((p) => p.id));
+      const nuevas = await cargarPractica(
+        eje,
+        { nivel, dificultad },
+        10,
+        preguntas.map((p) => p.id),
+        soloErrores
+      );
       if (nuevas.length === 0) {
         setSinMas(true);
         setTerminada(true);
@@ -279,8 +313,8 @@ function Tanda({
     cuerpo = (
       <View style={styles.centro}>
         <Text style={styles.mensaje}>{error}</Text>
-        <Pressable onPress={onOtraTanda} style={styles.botonPrimario}>
-          <Text style={styles.botonPrimarioTexto}>Reintentar</Text>
+        <Pressable onPress={soloErrores ? salir : onOtraTanda} style={styles.botonPrimario}>
+          <Text style={styles.botonPrimarioTexto}>{soloErrores ? 'Volver al banco' : 'Reintentar'}</Text>
         </Pressable>
       </View>
     );
@@ -373,14 +407,18 @@ function Tanda({
             <Pressable onPress={seguirRespondiendo} style={styles.botonPrimario}>
               <Text style={styles.botonPrimarioTexto}>Seguir respondiendo</Text>
             </Pressable>
-            <Pressable onPress={() => router.back()} style={styles.botonSecundario}>
+            <Pressable onPress={salir} style={styles.botonSecundario}>
               <Text style={styles.botonSecundarioTexto}>Salir de la tanda</Text>
             </Pressable>
           </>
         ) : (
           <>
             {sinMas ? (
-              <Text style={styles.mensaje}>Ya no quedan más ejercicios con estos filtros.</Text>
+              <Text style={styles.mensaje}>
+                {soloErrores
+                  ? 'No te quedan más errores por repasar. ¡Bien hecho!'
+                  : 'Ya no quedan más ejercicios con estos filtros.'}
+              </Text>
             ) : (
               <Pressable onPress={cargarMas} disabled={cargandoMas} style={styles.botonPrimario}>
                 {cargandoMas ? (
@@ -390,7 +428,7 @@ function Tanda({
                 )}
               </Pressable>
             )}
-            <Pressable onPress={() => router.back()} style={styles.botonSecundario}>
+            <Pressable onPress={salir} style={styles.botonSecundario}>
               <Text style={styles.botonSecundarioTexto}>Volver a los ejes</Text>
             </Pressable>
           </>
@@ -417,7 +455,8 @@ function Tanda({
             { paddingBottom: insets.bottom + 110 },
           ]}
           showsVerticalScrollIndicator={false}>
-          <View style={styles.progresoFila}>
+          <View style={styles.hojaPregunta}>
+          <LinearGradient colors={['#29264e', '#19243b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.progresoFila}>
             <Ionicons name="locate-outline" size={20} color="#a78bfa" />
             <Text style={styles.progresoTexto}>
               Pregunta {indice + 1} de {total}
@@ -434,10 +473,15 @@ function Tanda({
                 {ETIQUETA_DIFICULTAD[pregunta.dificultad]}
               </Text>
             )}
+          </LinearGradient>
+          <View style={styles.cuerpoPregunta}>
+            <HtmlWebView key={`p-${pregunta.id}`} tema="pregunta" html={pregunta.enunciado_html}
+              svg={pregunta.imagen_svg} imagenUrl={pregunta.imagen_url} />
+          </View>
           </View>
 
           {/* Navegador: toca un número para ir a esa pregunta */}
-          <View style={styles.navegador}>
+          <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.navegador}>
             {preguntas.map((p, i) => {
               const reg = registros[p.id];
               const actual = i === indice;
@@ -455,22 +499,16 @@ function Tanda({
                 </Pressable>
               );
             })}
-          </View>
-
-          <View style={[styles.tarjetaClara, styles.tarjetaPregunta]}>
-            <HtmlWebView
-              key={`p-${pregunta.id}`}
-              html={pregunta.enunciado_html}
-              svg={pregunta.imagen_svg}
-              imagenUrl={pregunta.imagen_url}
-            />
-          </View>
+          </ScrollView>
 
           <View style={{ gap: 10 }}>
             {pregunta.alternativas.map((a, i) => (
               <Pressable
                 key={a.id}
                 disabled={!!resultado || enviando}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: elegida === a.id, disabled: !!resultado || enviando }}
+                accessibilityLabel={`${LETRAS[i] ?? i + 1}. ${a.texto}${resultado && a.id === resultado.correct_option_id ? ', respuesta correcta' : ''}`}
                 onPress={() => marcar(a.id)}
                 style={({ pressed }) => [styles.alternativa, estiloAlternativa(a.id), pressed && { opacity: 0.85 }]}>
                 <View
@@ -619,7 +657,7 @@ function Tanda({
       <StatusBar style="light" />
       <View style={[styles.cabecera, { paddingTop: insets.top + Spacing.two }]}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={salir}
           hitSlop={10}
           accessibilityLabel="Volver"
           style={({ pressed }) => [styles.cabeceraBtn, { opacity: pressed ? 0.6 : 1 }]}>
@@ -631,10 +669,10 @@ function Tanda({
               styles.cabeceraIcono,
               { backgroundColor: `${colorEje}2e`, borderColor: `${colorEje}59` },
             ]}>
-            <Ionicons name={ICONO_EJE[eje] ?? 'book-outline'} size={18} color={colorEje} />
+            <Ionicons name={soloErrores ? 'refresh-circle' : (ICONO_EJE[eje] ?? 'book-outline')} size={18} color={colorEje} />
           </View>
           <Text style={styles.cabeceraTexto} numberOfLines={1}>
-            {eje}
+            {titulo}
           </Text>
         </View>
         {preguntas && !terminada && respondidas > 0 ? (
@@ -681,10 +719,6 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
   progresoTexto: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
   etiquetaDificultad: {
@@ -697,9 +731,8 @@ const styles = StyleSheet.create({
   },
   navegador: { flexDirection: 'row', gap: 6 },
   numero: {
-    flex: 1,
-    maxWidth: 38,
-    aspectRatio: 1,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,
@@ -711,8 +744,8 @@ const styles = StyleSheet.create({
   numeroError: { backgroundColor: '#dc2626' },
   numeroActual: { borderColor: '#a78bfa', backgroundColor: 'rgba(99,102,241,0.55)' },
   numeroTexto: { color: colors.textSecondary, fontSize: 13, fontWeight: '800' },
-  tarjetaClara: { backgroundColor: '#ffffff', borderRadius: 14, padding: 16 },
-  tarjetaPregunta: { borderLeftWidth: 5, borderLeftColor: '#8b5cf6' },
+  hojaPregunta: { borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: '#3a4065' },
+  cuerpoPregunta: { backgroundColor: '#1b2135', padding: 18 },
   alternativa: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -743,7 +776,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.10)',
   },
   letraTexto: { color: '#f8fafc', fontSize: 13, fontWeight: '800' },
-  altTexto: { flex: 1, color: colors.text, fontSize: 16 },
+  altTexto: { flex: 1, color: colors.text, fontSize: 16, lineHeight: 23 },
   feedback: {
     flexDirection: 'row',
     gap: 14,

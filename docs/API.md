@@ -348,3 +348,37 @@ Reutiliza la lógica del tutor de la web (DeepSeek, solo en el servidor): modo g
 ```
 
 Valora una respuesta del tutor con el `log_id` que devolvió `/tutor/explicar`. `helpful: false` también sirve para **reportar** una respuesta (política de contenido generado por IA de Google Play). Solo se puede valorar un registro propio (404 si es de otro usuario); valorar dos veces no cambia el resultado.
+
+## Desafío diario
+
+Requieren sesión. 5 preguntas del banco (serie A), iguales para todos el mismo día. Comparte
+registro (`ensayo_resultados`, eje «Desafío Diario») y racha (`StreakService`) con la web.
+
+- `GET /desafio-diario` → `{ fecha, racha, mejor_racha, completado, resultado, detalle, preguntas }`.
+  Si falta, `preguntas` trae las 5 sin solución. Si ya lo completó, `preguntas` va vacío y
+  `detalle` trae por pregunta lo elegido, la correcta y la solución.
+- `POST /desafio-diario` con `{ respuestas: [{ question_id, option_id }] }` (throttle 10/min).
+  Corrige todo junto, guarda y responde con la misma forma que el GET ya completado.
+  Un segundo envío el mismo día responde 409. Las preguntas que no son del día se ignoran.
+
+## Errores pendientes
+
+- `GET /banco/errores` → `{ total, por_eje: [{ eje, total }], metricas }`: preguntas cuya última respuesta fue incorrecta, más
+  `metricas { respondidas, correctas, acierto, por_eje[], por_dificultad[], subtemas_debiles[] }` (última respuesta por pregunta).
+- `GET /banco/errores/practica?eje=&cantidad=10&excluir=1,2` → `{ data: [pregunta] }` al azar, sin solución.
+  404 si no hay errores (y no se pidió «más»). Al acertar una con `POST /banco/respuesta` deja de contarse.
+
+## Ruta de aprendizaje (teoría)
+
+Requieren sesión. Lecciones publicadas de la tabla `teoria`; el progreso es el mismo de la web
+(`usuario_lectura_teorias`). Las rutas relativas de imágenes del HTML se devuelven absolutas.
+
+- `GET /teoria` → `{ data: [{ id, eje, titulo, descripcion, nivel (M1|M2|bonus), etapa, orden, duracion, completada }] }`.
+  `eje` usa los mismos nombres que el banco («Álgebra», «Probabilidad y Estadística»…). Sin contenido.
+- `GET /teoria/{id}` → la lección: `contenido_html`, `formulas[]`, `ejemplos[{ titulo, contenido_html }]`,
+  `tips[]`, `completada`, `anterior_id`, `siguiente_id` (mismo eje). 404 si no está publicada.
+  Para el modo paso a paso también trae `secciones[{ titulo, html }]` (el contenido partido por `<h2>`, o `<h3>`
+  en las lecciones que lo usan para sus apartados; las secciones cortas se juntan hasta ~3.500 caracteres) y
+  `preguntas[{ id, enunciado, opciones, correcta, explicacion_html }]`: hasta 8, sacadas de las flashcards de la
+  lección con 2 o más alternativas, mezcladas en cada llamada.
+- `POST /teoria/{id}/completar` → `{ completada: true }`. Repetirlo no cambia nada.
