@@ -1,5 +1,9 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Actividades de la ruta de aprendizaje — leer primero
+
+Antes de crear, rediseñar o revisar una lección, una actividad, una escena interactiva o la práctica extra, leer **`docs/ACTIVIDADES-RUTA.md`** completo (público, flujo, escenas manipulables, estándar visual aprobado, lista de chequeo y reglas para trabajar varios agentes a la vez) y la skill **`.agents/skills/didactica-paes/SKILL.md`**. Referencias de diseño aprobadas: L9 (`src/components/actividad/escena-algebra-mesa.tsx`) y L7 (`escena-financiera.tsx`). Los textos para el alumno van en español de Chile.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:

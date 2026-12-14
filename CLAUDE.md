@@ -1,1 +1,2 @@
 @AGENTS.md
+@docs/ACTIVIDADES-RUTA.md
