@@ -3,6 +3,12 @@
     "name": "CalculaPromedio",
     "slug": "calculapromedio-mobile",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/00b88b81-e677-4fca-b20a-1ffd67473135"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "calculapromedio",
