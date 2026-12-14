@@ -84,12 +84,9 @@ function Flujo({ id }: { id: number }) {
       .then(([r, guardado]) => {
         if (!activo) return;
         setLeccion(r);
-        if (r.id === 49 && (!r.completada || (r.pasos_actividad ?? 0) < ACTIVIDADES[49].pasos.length)) {
-          const avance = r.pasos_actividad ?? 0;
-          setPasosActividad(avance);
-          setIndice(avance > 0 ? 1 : 0);
-          setMaximo(avance > 0 ? 1 : 0);
-        } else if (!r.completada && guardado > 0) {
+        // L49 guardaba cada paso en el servidor (`/teoria/operatoria/avance`); desde la actividad
+        // con escenas (2026-12-02) avanza como las demás lecciones.
+        if (!r.completada && guardado > 0) {
           const pasosIniciales = armarPasos(r);
           const retomado = Math.min(guardado, Math.max(0, pasosIniciales.length - 1));
           setIndice(retomado);
@@ -332,6 +329,7 @@ function Flujo({ id }: { id: number }) {
         actividad={paso.actividad}
         pasosGuardados={pasosActividad}
         alGuardarPaso={setPasosActividad}
+        leccionId={leccion.id}
         onTerminar={avanzar}
         onRetroceder={indice > 0 ? retroceder : undefined}
         etiquetaFinal={indice === total - 1 ? 'Terminar lección' : 'Continuar'}

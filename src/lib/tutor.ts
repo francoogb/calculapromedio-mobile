@@ -30,6 +30,58 @@ export function preguntarTutor(entrada: {
   });
 }
 
+export type RespuestaTutorLeccion = RespuestaTutor & { figuras?: { src: string; alt: string }[] };
+
+/**
+ * Pregunta al Tutor IA sobre una lección (biblioteca). La primera duda va en `pregunta`; para
+ * seguir la conversación se manda el historial completo en `mensajes`. Mismo cupo diario.
+ */
+export function preguntarTutorLeccion(entrada: {
+  leccionId: number;
+  pregunta?: string;
+  mensajes?: MensajeTutor[];
+}): Promise<RespuestaTutorLeccion> {
+  return apiFetch<RespuestaTutorLeccion>('/tutor/leccion', {
+    method: 'POST',
+    body: {
+      leccion_id: entrada.leccionId,
+      ...(entrada.pregunta ? { pregunta: entrada.pregunta } : {}),
+      ...(entrada.mensajes?.length ? { messages: entrada.mensajes } : {}),
+    },
+  });
+}
+
+export type PartesTutor = {
+  explicacion: string;
+  ideaClave: string | null;
+  ejemplo: string | null;
+  consejo: string | null;
+  chips: string[];
+};
+
+/**
+ * Separa la respuesta del tutor de lecciones en sus etiquetas ([EXPLICACION], [IDEA_CLAVE],
+ * [EJEMPLO], [CONSEJO_PAES], [CHIPS]). Lo que venga sin etiqueta cuenta como explicación.
+ */
+export function partesTutor(texto: string): PartesTutor {
+  const partes: Record<string, string> = {};
+  let actual = 'EXPLICACION';
+  for (const trozo of texto.split(/\[(EXPLICACION|IDEA_CLAVE|EJEMPLO|CONSEJO_PAES|CHIPS)\]/)) {
+    if (/^(EXPLICACION|IDEA_CLAVE|EJEMPLO|CONSEJO_PAES|CHIPS)$/.test(trozo)) {
+      actual = trozo;
+    } else if (trozo.trim()) {
+      partes[actual] = ((partes[actual] ?? '') + '\n' + trozo.replace(/\*\*/g, '')).trim();
+    }
+  }
+  return {
+    explicacion: partes.EXPLICACION ?? '',
+    ideaClave: partes.IDEA_CLAVE ?? null,
+    ejemplo: partes.EJEMPLO ?? null,
+    consejo: partes.CONSEJO_PAES ?? null,
+    chips: (partes.CHIPS ?? '').split('|').map((c) => c.trim()).filter(Boolean).slice(0, 4),
+  };
+}
+
 /** Valora una respuesta del tutor. `util: false` también sirve para reportarla. */
 export function valorarRespuestaTutor(logId: number, util: boolean): Promise<{ success: boolean }> {
   return apiFetch<{ success: boolean }>('/tutor/feedback', {

@@ -4,8 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { InsigniaEjeVista } from './insignia-eje';
 import { PaisajeZona, PinoSvg } from './paisaje-zona';
 import { Colors } from '@/constants/theme';
+import { NOMBRE_METAL, type ClaveEje, type Metal } from '@/lib/insignias';
 import type { LeccionResumen } from '@/lib/teoria';
 
 const colors = Colors.dark;
@@ -15,7 +17,7 @@ const ORBE = 68;
 const TAMANO_TUTOR = 76;
 const ALTO_LECCION = 176;
 const ALTO_ETAPA = 54;
-const ALTO_META = 150;
+const ALTO_META = 190;
 const PADDING_TOP = 84;
 
 /** Banda de polvo estelar detrás de la última cumbre, en coordenadas del mapa. */
@@ -106,6 +108,9 @@ type Props = {
   onAbrir: (id: number) => void;
   /** Avisa la posición vertical de la lección actual, para llevar el scroll hasta ella. */
   onActual?: (y: number) => void;
+  /** Estado de la «Prueba del eje» en la meta (si no viene, la meta es solo decorativa). */
+  meta?: { eje: ClaveEje; completo: boolean; metal: Metal | null };
+  onMeta?: () => void;
 };
 
 /** Aro luminoso que late alrededor del nodo actual. */
@@ -217,7 +222,7 @@ function CartelMadera({ texto, top, lado }: { texto: string; top: number; lado: 
  * pedestal 3D (dorado al completar, violeta pulsante en la lección actual). Todas las lecciones
  * se pueden abrir; el camino guía el orden.
  */
-export function Camino({ lecciones, color, onAbrir, onActual }: Props) {
+export function Camino({ lecciones, color, onAbrir, onActual, meta, onMeta }: Props) {
   const [ancho, setAncho] = useState(0);
 
   const { filas, alto, centros, indiceActual } = useMemo(() => {
@@ -456,22 +461,65 @@ export function Camino({ lecciones, color, onAbrir, onActual }: Props) {
             }
 
             if (f.tipo === 'meta') {
-              return (
-                <View key="meta" style={[styles.nodoFila, { top: f.y, left: ancho / 2 - 96, width: 192 }]}>
+              // Con la prueba: bloqueada hasta completar el eje, desbloqueada (brilla) o con la insignia ganada
+              const abierta = !!meta?.completo;
+              const ganada = meta?.metal ?? null;
+              const titulo = !meta
+                ? completa
+                  ? '¡Eje completado!'
+                  : 'Meta del eje'
+                : ganada
+                  ? `Insignia de ${NOMBRE_METAL[ganada].toLowerCase()}`
+                  : abierta
+                    ? '¡Prueba del eje!'
+                    : 'Meta del eje';
+              const sub = !meta
+                ? null
+                : ganada
+                  ? ganada === 'oro'
+                    ? 'Toca para rendirla otra vez'
+                    : 'Toca para subir de nivel'
+                  : abierta
+                    ? 'Toca para ganar tu insignia'
+                    : 'Completa el eje para desbloquear la prueba';
+              const contenido = (
+                <>
                   <View style={styles.orbeCaja}>
-                    <LinearGradient
-                      colors={completa ? ['#fde047', '#f59e0b'] : ['#334155', '#1e293b']}
-                      start={{ x: 0.2, y: 0 }}
-                      end={{ x: 0.8, y: 1 }}
-                      style={[styles.orbe, completa ? styles.orbeOro : styles.orbePendiente]}>
-                      <Ionicons name="trophy" size={30} color={completa ? '#ffffff' : colors.textMuted} />
-                    </LinearGradient>
+                    {abierta && !ganada && <Pulso color="#fbbf24" />}
+                    {ganada && meta ? (
+                      <InsigniaEjeVista eje={meta.eje} metal={ganada} tamano={ORBE + 6} />
+                    ) : (
+                      <LinearGradient
+                        colors={(meta ? abierta : completa) ? ['#fde047', '#f59e0b'] : ['#334155', '#1e293b']}
+                        start={{ x: 0.2, y: 0 }}
+                        end={{ x: 0.8, y: 1 }}
+                        style={[styles.orbe, (meta ? abierta : completa) ? styles.orbeOro : styles.orbePendiente]}>
+                        <Ionicons
+                          name={meta && !abierta ? 'lock-closed' : 'trophy'}
+                          size={meta && !abierta ? 26 : 30}
+                          color={(meta ? abierta : completa) ? '#ffffff' : colors.textMuted}
+                        />
+                      </LinearGradient>
+                    )}
                   </View>
-                  <View style={styles.tarjeta}>
-                    <Text style={[styles.tarjetaTitulo, completa && { color: '#fde68a' }]}>
-                      {completa ? '¡Eje completado!' : 'Meta del eje'}
-                    </Text>
+                  <View style={[styles.tarjeta, meta && abierta && styles.tarjetaMeta]}>
+                    <Text style={[styles.tarjetaTitulo, (meta ? abierta : completa) && { color: '#fde68a' }]}>{titulo}</Text>
+                    {sub && <Text style={[styles.tarjetaMetaSub, !abierta && !ganada && { color: colors.textMuted }]}>{sub}</Text>}
                   </View>
+                </>
+              );
+              return meta && abierta && onMeta ? (
+                <Pressable
+                  key="meta"
+                  onPress={onMeta}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${titulo}. ${sub ?? ''}`}
+                  style={({ pressed }) => [styles.nodoFila, { top: f.y, left: ancho / 2 - 96, width: 192, opacity: pressed ? 0.85 : 1 }]}>
+                  {contenido}
+                </Pressable>
+              ) : (
+                <View key="meta" style={[styles.nodoFila, { top: f.y, left: ancho / 2 - 96, width: 192 }]}>
+                  {contenido}
                 </View>
               );
             }
@@ -623,6 +671,8 @@ const styles = StyleSheet.create({
     borderColor: '#818cf8',
     backgroundColor: '#25204b',
   },
+  tarjetaMeta: { borderColor: 'rgba(251,191,36,0.55)', backgroundColor: 'rgba(120,53,15,0.35)' },
+  tarjetaMetaSub: { color: '#fcd34d', fontSize: 11.5, fontWeight: '700', textAlign: 'center' },
   tarjetaTitulo: {
     color: '#ffffff',
     fontSize: 13,

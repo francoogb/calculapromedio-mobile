@@ -11,11 +11,12 @@ type Props = {
   titulo: string;
   icono: keyof typeof Ionicons.glyphMap;
   color: string;
+  accion?: React.ReactNode;
   onVolver?: () => void;
 };
 
 /** Cabecera de las pantallas propias sin tab bar: volver, ícono de color y título. */
-export function CabeceraPantalla({ titulo, icono, color, onVolver }: Props) {
+export function CabeceraPantalla({ titulo, icono, color, onVolver, accion }: Props) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.cabecera, { paddingTop: insets.top + Spacing.two }]}>
@@ -34,7 +35,7 @@ export function CabeceraPantalla({ titulo, icono, color, onVolver }: Props) {
           {titulo}
         </Text>
       </View>
-      <View style={styles.boton} />
+      {accion ?? <View style={styles.boton} />}
     </View>
   );
 }

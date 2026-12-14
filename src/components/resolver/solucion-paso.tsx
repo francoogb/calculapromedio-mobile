@@ -27,7 +27,7 @@ const MOSTRAR_DATOS_DE_PRUEBA = false;
 type Pestana = 'pasos' | 'respuesta' | 'conceptos';
 
 const PESTANAS: { clave: Pestana; texto: string; icono: keyof typeof Ionicons.glyphMap }[] = [
-  { clave: 'pasos', texto: 'Solución paso a paso', icono: 'list-outline' },
+  { clave: 'pasos', texto: 'Práctica', icono: 'list-outline' },
   { clave: 'respuesta', texto: 'Respuesta', icono: 'checkmark-circle-outline' },
   { clave: 'conceptos', texto: 'Conceptos', icono: 'book-outline' },
 ];
@@ -63,6 +63,9 @@ export function SolucionPaso({
   const insets = useSafeAreaInsets();
   const colors = Colors.dark;
   const [pestana, setPestana] = useState<Pestana>('pasos');
+  const [verPista, setVerPista] = useState(false);
+  const [visibles, setVisibles] = useState(0);
+  const [completa, setCompleta] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [expresion, setExpresion] = useState(resultado.expresion ?? '');
   const [resultadoPrevio, setResultadoPrevio] = useState(resultado);
@@ -70,6 +73,11 @@ export function SolucionPaso({
   // Cada solución nueva reinicia el texto editable con lo que el modelo leyó
   if (resultadoPrevio !== resultado) {
     setResultadoPrevio(resultado);
+    setVisibles(0);
+    setVerPista(false);
+    setCompleta(false);
+    setPestana('pasos');
+    setCorrigiendo(false);
     setExpresion(resultado.expresion ?? '');
   }
 
@@ -120,10 +128,11 @@ export function SolucionPaso({
           </View>
           <Image source={{ uri: imagenUri }} style={styles.imagen} contentFit="contain" />
 
+          {!corrigiendo && resultado.expresion && <Text style={[styles.leido, { color: colors.text }]}>{resultado.expresion}</Text>}
           <Pressable onPress={() => setCorrigiendo((v) => !v)} hitSlop={8} style={styles.corregirFila}>
             <Ionicons name="create-outline" size={16} color="#a78bfa" />
             <Text style={styles.corregirTexto}>
-              {corrigiendo ? 'Ocultar corrección' : '¿Leyó mal el ejercicio? Corregir'}
+              {corrigiendo ? 'Ocultar corrección' : 'Corregir lectura'}
             </Text>
           </Pressable>
 
@@ -188,12 +197,21 @@ export function SolucionPaso({
         {/* Contenido de la pestaña */}
         {pestana === 'pasos' && (
           <View style={[styles.tarjeta, { borderColor: colors.border }]}>
-            {resultado.pasos.length === 0 ? (
-              <Text style={[styles.vacio, { color: colors.textMuted }]}>
-                El modelo no entregó pasos para este ejercicio.
-              </Text>
-            ) : (
-              resultado.pasos.map((paso, i) => (
+            {!completa && (
+              <>
+                {verPista ? (
+                  <Text accessibilityLiveRegion="polite" style={[styles.pasoTexto, { color: colors.text }]}>
+                    {resultado.pista || '¿Qué te pide encontrar el ejercicio y qué datos puedes usar para empezar?'}
+                  </Text>
+                ) : (
+                  <Pressable accessibilityRole="button" style={styles.botonPrimario} onPress={() => setVerPista(true)}>
+                    <Ionicons name="bulb-outline" size={18} color="#fff" />
+                    <Text style={styles.botonPrimarioTexto}>Dame una pista</Text>
+                  </Pressable>
+                )}
+              </>
+            )}
+            {resultado.pasos.slice(0, completa ? undefined : visibles).map((paso, i) => (
                 <View key={i} style={styles.paso}>
                   <View style={styles.pasoColumna}>
                     <View style={styles.pasoNumero}>
@@ -205,23 +223,23 @@ export function SolucionPaso({
                   </View>
                   <Text style={[styles.pasoTexto, { color: colors.text }]}>{paso}</Text>
                 </View>
-              ))
+              ))}
+            {!completa && visibles < resultado.pasos.length && (
+              <Pressable accessibilityRole="button" style={styles.botonSecundario} onPress={() => setVisibles(visibles + 1)}>
+                <Text style={[styles.botonSecundarioTexto, { color: colors.text }]}>
+                  {visibles ? 'Ver siguiente paso' : 'Ver primer paso'}
+                </Text>
+              </Pressable>
             )}
-            {tarjetaRespuesta}
+            {completa ? tarjetaRespuesta : (
+              <Pressable accessibilityRole="button" style={styles.corregirFila} onPress={() => setCompleta(true)}>
+                <Text style={styles.corregirTexto}>Ver solución completa</Text>
+              </Pressable>
+            )}
           </View>
         )}
 
-        {pestana === 'respuesta' && (
-          <View style={{ gap: 14 }}>
-            {tarjetaRespuesta}
-            {resultado.expresion && (
-              <View style={[styles.tarjeta, { borderColor: colors.border }]}>
-                <Text style={[styles.etiqueta, { color: colors.textMuted }]}>EJERCICIO LEÍDO</Text>
-                <Text style={[styles.leido, { color: colors.text }]}>{resultado.expresion}</Text>
-              </View>
-            )}
-          </View>
-        )}
+        {pestana === 'respuesta' && tarjetaRespuesta}
 
         {pestana === 'conceptos' && (
           <View style={[styles.tarjeta, { borderColor: colors.border }]}>

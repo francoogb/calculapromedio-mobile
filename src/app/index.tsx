@@ -20,10 +20,11 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Polygon, Rect, 
 
 import { CampanaNotificaciones } from '@/components/notificaciones/campana';
 import { Onboarding } from '@/components/onboarding';
+import { TarjetaLista, type Tono } from '@/components/tarjeta-lista';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
 import { useSesion } from '@/context/sesion';
 import { cargarDesafio, type EstadoDesafio } from '@/lib/desafio';
-import { getOnboardingVisto } from '@/lib/storage';
+import { getModoHome, getOnboardingVisto, setModoHome } from '@/lib/storage';
 import { cargarLecciones, type LeccionResumen } from '@/lib/teoria';
 
 const LOGO = require('../../assets/images/icon1.png');
@@ -79,7 +80,8 @@ type TarjetaGrid = {
   titulo: string;
   desc: string;
   icono: keyof typeof Ionicons.glyphMap;
-  color: string;
+  tono: Tono;
+  etiqueta: string;
   ruta: Href;
 };
 
@@ -89,7 +91,8 @@ const TARJETAS_CALC: TarjetaGrid[] = [
     titulo: 'Promedio Ponderado',
     desc: 'Calcula tu nota final con los pesos.',
     icono: 'calculator',
-    color: '#f43f5e',
+    tono: { claro: '#fda4af', base: '#e11d48' },
+    etiqueta: 'Notas',
     ruta: '/calculadoras/promedio-ponderado',
   },
   {
@@ -97,15 +100,17 @@ const TARJETAS_CALC: TarjetaGrid[] = [
     titulo: 'NEM y Puntaje PAES',
     desc: 'Estima tu NEM y tu puntaje ponderado.',
     icono: 'school',
-    color: '#a78bfa',
+    tono: { claro: '#c4b5fd', base: '#7c3aed' },
+    etiqueta: 'Postulación',
     ruta: '/calculadoras/nem',
   },
   {
     id: 'resolver-foto',
     titulo: 'Resolver con foto',
-    desc: 'Saca una foto y obtén la solución paso a paso.',
+    desc: 'Fotografía tu ejercicio y pide una pista para empezar.',
     icono: 'camera',
-    color: '#38bdf8',
+    tono: { claro: '#7dd3fc', base: '#0284c7' },
+    etiqueta: 'Tutor IA',
     ruta: '/resolver-foto',
   },
   {
@@ -113,7 +118,8 @@ const TARJETAS_CALC: TarjetaGrid[] = [
     titulo: 'Nota Necesaria',
     desc: 'Averigua la nota que necesitas para tu meta.',
     icono: 'flash',
-    color: '#22d3ee',
+    tono: { claro: '#a5f3fc', base: '#0891b2' },
+    etiqueta: 'Notas',
     ruta: '/calculadoras/nota-minima',
   },
 ];
@@ -238,13 +244,22 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const colors = Colors.dark;
   const { width } = useWindowDimensions();
-  const [modo, setModo] = useState<ModoHome>('calculadoras');
+  const [modo, setModoEstado] = useState<ModoHome>('calculadoras');
   const [bannerActivo, setBannerActivo] = useState(0);
   const [mostrarOnboarding, setMostrarOnboarding] = useState(false);
   const { usuario } = useSesion();
   const [desafio, setDesafio] = useState<EstadoDesafio | null>(null);
   const [lecciones, setLecciones] = useState<LeccionResumen[] | null>(null);
   const navigation = useNavigation();
+
+  // Recupera la última pestaña elegida (Calculadoras / PAES) y la guarda cada vez que cambia
+  useEffect(() => {
+    getModoHome().then((guardado) => guardado && setModoEstado(guardado));
+  }, []);
+  const setModo = (m: ModoHome) => {
+    setModoEstado(m);
+    setModoHome(m);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -422,25 +437,15 @@ export default function HomeScreen() {
 
             <View style={styles.listaCalc}>
               {TARJETAS_CALC.map((t) => (
-                <Pressable
+                <TarjetaLista
                   key={t.id}
+                  titulo={t.titulo}
+                  desc={t.desc}
+                  icono={t.icono}
+                  tono={t.tono}
+                  etiqueta={t.etiqueta}
                   onPress={() => router.push(t.ruta)}
-                  style={({ pressed }) => [styles.paesRowCard, pressed && { opacity: 0.85 }]}>
-                  <View
-                    style={[
-                      styles.paesRowIcono,
-                      { backgroundColor: `${t.color}24`, borderColor: `${t.color}4d` },
-                    ]}>
-                    <Ionicons name={t.icono} size={22} color={t.color} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.paesRowTitulo}>{t.titulo}</Text>
-                    <Text style={styles.paesRowDesc} numberOfLines={2}>
-                      {t.desc}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                </Pressable>
+                />
               ))}
             </View>
 
@@ -529,28 +534,21 @@ export default function HomeScreen() {
             </Pressable>
 
             {/* Desafío diario */}
-            <Pressable
+            <TarjetaLista
+              titulo="Desafío diario"
+              desc={
+                desafioVisible?.completado
+                  ? `Hecho hoy: ${desafioVisible.resultado?.correctas}/${desafioVisible.resultado?.total} · racha de ${desafioVisible.racha} ${desafioVisible.racha === 1 ? 'día' : 'días'}`
+                  : desafioVisible && desafioVisible.racha > 0
+                    ? `Racha de ${desafioVisible.racha} ${desafioVisible.racha === 1 ? 'día' : 'días'}: no la pierdas`
+                    : '5 preguntas nuevas cada día. Suma días seguidos.'
+              }
+              icono="flame"
+              tono={{ claro: '#fdba74', base: '#ea580c' }}
+              etiqueta="Cada día"
+              hecho={!!desafioVisible?.completado}
               onPress={() => router.push('/desafio')}
-              style={({ pressed }) => [styles.paesRowCard, { borderColor: 'rgba(251,146,60,0.42)' }, pressed && { opacity: 0.86 }]}>
-              <View style={[styles.paesRowIcono, { backgroundColor: 'rgba(251,146,60,0.18)', borderColor: 'rgba(251,146,60,0.42)' }]}>
-                <Ionicons name="flame" size={22} color="#fb923c" />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.paesRowTitulo}>Desafío diario</Text>
-                <Text style={styles.paesRowDesc} numberOfLines={2}>
-                  {desafioVisible?.completado
-                    ? `Hecho hoy: ${desafioVisible.resultado?.correctas}/${desafioVisible.resultado?.total} · racha de ${desafioVisible.racha} ${desafioVisible.racha === 1 ? 'día' : 'días'}`
-                    : desafioVisible && desafioVisible.racha > 0
-                      ? `Racha de ${desafioVisible.racha} ${desafioVisible.racha === 1 ? 'día' : 'días'}: no la pierdas`
-                      : '5 preguntas nuevas cada día. Suma días seguidos.'}
-                </Text>
-              </View>
-              <Ionicons
-                name={desafioVisible?.completado ? 'checkmark-circle' : 'chevron-forward'}
-                size={desafioVisible?.completado ? 24 : 18}
-                color={desafioVisible?.completado ? '#4ade80' : colors.textMuted}
-              />
-            </Pressable>
+            />
 
             {/* Banco PAES + Mis errores + Simulador + Puntaje PAES (1 por fila) */}
             <View style={styles.sectionHeader}>
@@ -564,15 +562,44 @@ export default function HomeScreen() {
                   titulo: 'Banco PAES',
                   desc: '+800 preguntas por eje, con solución paso a paso y Tutor IA.',
                   icono: 'library' as const,
-                  color: '#a78bfa',
+                  tono: { claro: '#c4b5fd', base: '#7c3aed' },
+                  etiqueta: 'Práctica',
                   ruta: '/banco' as Href,
+                },
+                {
+                  id: 'ejercicio-tutor',
+                  titulo: 'Crear ejercicio con el Tutor',
+                  desc: 'Elige un tema del temario y el Tutor te arma un ejercicio verificado.',
+                  icono: 'sparkles' as const,
+                  tono: { claro: '#f0abfc', base: '#c026d3' },
+                  etiqueta: 'Tutor IA',
+                  ruta: '/ejercicio-tutor' as Href,
+                },
+                {
+                  id: 'biblioteca',
+                  titulo: 'Biblioteca',
+                  desc: 'Consulta conceptos, fórmulas y ejemplos por tema.',
+                  icono: 'book-outline' as const,
+                  tono: { claro: '#a5f3fc', base: '#0891b2' },
+                  etiqueta: 'Teoría',
+                  ruta: '/biblioteca' as Href,
+                },
+                {
+                  id: 'tarjetas',
+                  titulo: 'Tarjetas de estudio',
+                  desc: 'Conceptos, fórmulas y errores frecuentes por lección, con repaso espaciado.',
+                  icono: 'albums' as const,
+                  tono: { claro: '#a5b4fc', base: '#4f46e5' },
+                  etiqueta: 'Repaso',
+                  ruta: '/tarjetas' as Href,
                 },
                 {
                   id: 'errores',
                   titulo: 'Mis errores',
                   desc: 'Repasa lo que fallaste y mira tus métricas por eje y subtema.',
                   icono: 'refresh-circle' as const,
-                  color: '#f87171',
+                  tono: { claro: '#fca5a5', base: '#dc2626' },
+                  etiqueta: 'Repaso',
                   ruta: '/errores' as Href,
                 },
                 {
@@ -580,7 +607,8 @@ export default function HomeScreen() {
                   titulo: 'Podio de la ruta',
                   desc: 'Conoce a quienes han completado más lecciones entre todos los ejes.',
                   icono: 'trophy-outline' as const,
-                  color: '#e7c675',
+                  tono: { claro: '#fde68a', base: '#b45309' },
+                  etiqueta: 'Comunidad',
                   ruta: '/ruta/podio' as Href,
                 },
                 {
@@ -588,7 +616,8 @@ export default function HomeScreen() {
                   titulo: 'Simulador de postulación',
                   desc: 'Calcula tu puntaje ponderado para tus carreras objetivo.',
                   icono: 'analytics' as const,
-                  color: '#38bdf8',
+                  tono: { claro: '#7dd3fc', base: '#0369a1' },
+                  etiqueta: 'Postulación',
                   ruta: '/calculadoras/simulador-postulacion' as Href,
                 },
                 {
@@ -596,29 +625,20 @@ export default function HomeScreen() {
                   titulo: 'Puntaje PAES',
                   desc: 'Convierte tus respuestas correctas a puntaje oficial PAES.',
                   icono: 'stats-chart' as const,
-                  color: '#34d399',
+                  tono: { claro: '#6ee7b7', base: '#047857' },
+                  etiqueta: 'Calculadora',
                   ruta: '/calculadoras/puntaje-paes' as Href,
                 },
               ].map((item) => (
-                <Pressable
+                <TarjetaLista
                   key={item.id}
+                  titulo={item.titulo}
+                  desc={item.desc}
+                  icono={item.icono}
+                  tono={item.tono}
+                  etiqueta={item.etiqueta}
                   onPress={() => router.push(item.ruta)}
-                  style={({ pressed }) => [styles.paesRowCard, pressed && { opacity: 0.85 }]}>
-                  <View
-                    style={[
-                      styles.paesRowIcono,
-                      { backgroundColor: `${item.color}24`, borderColor: `${item.color}4d` },
-                    ]}>
-                    <Ionicons name={item.icono} size={22} color={item.color} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.paesRowTitulo}>{item.titulo}</Text>
-                    <Text style={styles.paesRowDesc} numberOfLines={2}>
-                      {item.desc}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                </Pressable>
+                />
               ))}
             </View>
           </>
@@ -751,24 +771,4 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(167,139,250,0.40)',
   },
-  paesRowCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  paesRowIcono: {
-    width: 44,
-    height: 44,
-    borderRadius: 13,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  paesRowTitulo: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
-  paesRowDesc: { color: colors.textMuted, fontSize: 12.5, lineHeight: 17 },
 });

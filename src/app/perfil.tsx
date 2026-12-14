@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Svg from 'react-native-svg';
+import { InsigniasPerfil } from '@/components/ruta/insignias-perfil';
 import { MedallasPerfil } from '@/components/ruta/medallas-perfil';
 import { PaisajeZona } from '@/components/ruta/paisaje-zona';
 import { Colors, ContenidoCentrado, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -235,6 +236,7 @@ export default function PerfilScreen() {
           </View>
         </View>
 
+        {usuario && <InsigniasPerfil key={`insignias-${usuario.id}`} />}
         {usuario && <MedallasPerfil key={usuario.id} />}
 
         <Pressable accessibilityRole="button" onPress={compartirApp}

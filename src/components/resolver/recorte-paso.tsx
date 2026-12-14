@@ -33,7 +33,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Modo = 'tl' | 'tr' | 'bl' | 'br' | 'l' | 'r' | 't' | 'b' | 'mover';
 
 const MIN = 70;
-const ANCHO_MAXIMO = 1600;
+const LADO_MAXIMO = 1600;
 
 const clamp = (valor: number, min: number, max: number) => Math.min(Math.max(valor, min), max);
 
@@ -221,7 +221,9 @@ export function RecortePaso({ foto, error, onSiguiente, onVolver }: Props) {
       const height = Math.round(clamp(rect.h * k, 1, imagen.height - originY));
 
       const acciones: Action[] = [{ crop: { originX, originY, width, height } }];
-      if (width > ANCHO_MAXIMO) acciones.push({ resize: { width: ANCHO_MAXIMO } });
+      if (Math.max(width, height) > LADO_MAXIMO) {
+        acciones.push({ resize: width >= height ? { width: LADO_MAXIMO } : { height: LADO_MAXIMO } });
+      }
 
       const r = await manipulateAsync(imagen.uri, acciones, {
         compress: 0.8,

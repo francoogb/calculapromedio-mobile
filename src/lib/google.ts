@@ -7,7 +7,7 @@
  */
 const WEB_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ??
-  '766222461742-i9rftibjrq19ukq7a59amdlg2guom1l.apps.googleusercontent.com';
+  '766222461742-i9rftiibjrq19ukq7a59amdlg2guom1l.apps.googleusercontent.com';
 
 /** El usuario cerró el selector de cuentas sin elegir una: no es un error que mostrar. */
 export class GoogleCancelado extends Error {}

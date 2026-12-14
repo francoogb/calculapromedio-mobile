@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -11,6 +10,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { PaisajeZona } from '@/components/ruta/paisaje-zona';
 import { RequiereCuenta } from '@/components/banco/requiere-cuenta';
 import { CabeceraCuenta } from '@/components/cuenta/campos';
+import { TarjetaLista, tonoDesde } from '@/components/tarjeta-lista';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
 import { useSesion } from '@/context/sesion';
 import { ApiError } from '@/lib/api';
@@ -181,32 +181,19 @@ export default function BancoScreen() {
               const pct = e.total > 0 ? (e.respondidas / e.total) * 100 : 0;
               const color = COLOR_EJE[e.eje] ?? COLOR_EJE_DEFECTO;
               return (
-                <Pressable
+                <TarjetaLista
                   key={e.eje}
-                  disabled={n === 0}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: n === 0 }}
-                  onPress={() => empezar(e.eje)}
-                  style={({ pressed }) => [
-                    styles.card,
-                    { opacity: n === 0 ? 0.55 : pressed ? 0.85 : 1 },
-                  ]}>
-                  <LinearGradient colors={[`${color}47`, '#1a203a']} style={[styles.cardIcono, { borderColor: `${color}80` }]}>
-                    <Ionicons name={ICONO_EJE[e.eje] ?? 'book-outline'} size={22} color={color} />
-                  </LinearGradient>
-                  <View style={styles.cardTexto}>
-                    <Text style={styles.cardTitulo}>{e.eje}</Text>
-                    <Text style={styles.cardDesc}>
-                      {n} {n === 1 ? 'pregunta' : 'preguntas'}
-                    </Text>
-                    <Text style={styles.cardDesc}>
-                      {e.respondidas} resueltas
-                      {e.respondidas > 0 ? ` · ${e.correctas} correctas` : ''}
-                    </Text>
-                    <View style={styles.barra}><View style={{ height: '100%', width: `${Math.min(100, pct)}%`, backgroundColor: color }} /></View>
+                  titulo={e.eje}
+                  desc={`${n} ${n === 1 ? 'pregunta' : 'preguntas'} · ${e.respondidas} resueltas${e.respondidas > 0 ? ` · ${e.correctas} correctas` : ''}`}
+                  icono={ICONO_EJE[e.eje] ?? 'book-outline'}
+                  tono={tonoDesde(color)}
+                  etiqueta={e.respondidas > 0 ? `${Math.round(pct)} % de avance` : 'Sin empezar'}
+                  deshabilitada={n === 0}
+                  onPress={() => empezar(e.eje)}>
+                  <View style={styles.barra}>
+                    <View style={{ height: '100%', width: `${Math.min(100, pct)}%`, backgroundColor: color }} />
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                </Pressable>
+                </TarjetaLista>
               );
             })}
           </View>
@@ -234,7 +221,7 @@ const styles = StyleSheet.create({
   resumenEtiqueta: { color: '#c7d2fe', fontSize: 13, fontWeight: '600' },
   resumenTitulo: { color: colors.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.6 },
   seccionTitulo: { color: colors.text, fontSize: 18, fontWeight: '700', marginBottom: 2 },
-  barra: { height: 4, marginTop: 5, backgroundColor: colors.backgroundSelected, borderRadius: 2, overflow: 'hidden' },
+  barra: { height: 5, marginTop: 4, backgroundColor: colors.backgroundSelected, borderRadius: 2, overflow: 'hidden' },
   resumenTexto: { color: colors.textSecondary, fontSize: 13, lineHeight: 18 },
   filtros: {
     gap: 14,
@@ -260,27 +247,6 @@ const styles = StyleSheet.create({
   segmento: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 9 },
   segmentoTexto: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   segmentoTextoActivo: { color: '#ffffff', fontWeight: '800' },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  cardIcono: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  cardTexto: { flex: 1, gap: 2 },
-  cardTitulo: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  cardDesc: { color: colors.textMuted, fontSize: 12 },
   aviso: { padding: 16, borderRadius: 12, backgroundColor: colors.surface, gap: 10, alignItems: 'flex-start' },
   avisoTexto: { color: colors.textSecondary, fontSize: 14 },
   reintentar: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: '#4f46e5' },

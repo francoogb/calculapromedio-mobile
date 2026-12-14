@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { DarkTheme, router, ThemeProvider } from 'expo-router';
-import { Tabs } from 'expo-router';
+import { DarkTheme, router, ThemeProvider , Tabs } from 'expo-router';
+
 import { LinearGradient } from 'expo-linear-gradient';
 import * as SplashScreen from 'expo-splash-screen';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Actualizacion } from '@/components/actualizacion';
 import { PantallaCarga } from '@/components/splash/pantalla-carga';
 import { Colors, MaxContentWidth } from '@/constants/theme';
 import { SesionProvider } from '@/context/sesion';
@@ -142,6 +143,25 @@ function AppTabs() {
           tabBarStyle: { display: 'none' },
         }}
       />
+      <Tabs.Screen name="biblioteca" options={{ headerShown: false, href: null, tabBarStyle: { display: 'none' } }} />
+      {/* Tarjetas de estudio (repetición espaciada): stack propio sin tab bar, se abre desde el home */}
+      <Tabs.Screen
+        name="tarjetas"
+        options={{
+          headerShown: false,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      {/* Crear ejercicio con el Tutor: stack propio sin tab bar, se abre desde el home */}
+      <Tabs.Screen
+        name="ejercicio-tutor"
+        options={{
+          headerShown: false,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
       {/* Mis errores: pantalla propia sin tab bar, se abre desde el home */}
       <Tabs.Screen
         name="errores"
@@ -220,6 +240,7 @@ export default function RootLayout() {
         <SesionProvider>
           <PantallaCarga />
           <AppTabs />
+          <Actualizacion />
         </SesionProvider>
       </ThemeProvider>
     </SafeAreaProvider>

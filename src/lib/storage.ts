@@ -98,6 +98,22 @@ export async function marcarOnboardingVisto(): Promise<void> {
   await escribirJSON(KEY_ONBOARDING, true);
 }
 
+// ── Lecturas guardadas en la biblioteca ──────────────────────
+
+const KEY_LECTURAS_GUARDADAS = 'biblioteca_guardadas:v1';
+
+export function getLecturasGuardadas(): Promise<string[]> {
+  return leerJSON<string[]>(KEY_LECTURAS_GUARDADAS, []);
+}
+
+/** Alterna el marcador de una lectura (por slug) y devuelve la lista nueva. */
+export async function toggleLecturaGuardada(slug: string): Promise<string[]> {
+  const actuales = await getLecturasGuardadas();
+  const nuevas = actuales.includes(slug) ? actuales.filter((s) => s !== slug) : [...actuales, slug];
+  await escribirJSON(KEY_LECTURAS_GUARDADAS, nuevas);
+  return nuevas;
+}
+
 // ── Avance intermedio de lecciones en la ruta ────────────────
 
 const KEY_AVANCE_RUTA = 'avance_ruta:v1';
@@ -120,4 +136,32 @@ export async function limpiarAvanceLeccion(leccionId: number): Promise<void> {
     delete mapa[String(leccionId)];
     await escribirJSON(KEY_AVANCE_RUTA, mapa);
   }
+}
+
+// ── Nivel PAES de la ruta ────────────────────────────────────
+
+const KEY_NIVEL_RUTA = 'ruta:nivel:v1';
+
+/** Último nivel elegido en la ruta de aprendizaje (null si nunca eligió). */
+export async function getNivelRuta(): Promise<'M1' | 'M2' | null> {
+  const v = await leerJSON<string | null>(KEY_NIVEL_RUTA, null);
+  return v === 'M1' || v === 'M2' ? v : null;
+}
+
+export function setNivelRuta(nivel: 'M1' | 'M2'): Promise<void> {
+  return escribirJSON(KEY_NIVEL_RUTA, nivel);
+}
+
+// ── Pestaña del inicio ───────────────────────────────────────
+
+const KEY_MODO_HOME = 'home:modo:v1';
+
+/** Última pestaña elegida en el inicio (null si nunca eligió). */
+export async function getModoHome(): Promise<'calculadoras' | 'paes' | null> {
+  const v = await leerJSON<string | null>(KEY_MODO_HOME, null);
+  return v === 'calculadoras' || v === 'paes' ? v : null;
+}
+
+export function setModoHome(modo: 'calculadoras' | 'paes'): Promise<void> {
+  return escribirJSON(KEY_MODO_HOME, modo);
 }

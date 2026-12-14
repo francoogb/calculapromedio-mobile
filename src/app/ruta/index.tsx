@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,8 @@ import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
 import { useSesion } from '@/context/sesion';
 import { ApiError } from '@/lib/api';
 import { COLOR_EJE, COLOR_EJE_DEFECTO, ICONO_EJE } from '@/lib/banco';
+import { cargarInsignias, type InsigniaEje } from '@/lib/insignias';
+import { getNivelRuta, setNivelRuta } from '@/lib/storage';
 import { cargarLecciones, type LeccionResumen } from '@/lib/teoria';
 
 const colors = Colors.dark;
@@ -23,10 +25,16 @@ const EJES = [
   { eje: 'Probabilidad y Estadística', corto: 'Probab.' },
 ];
 const FILTROS = [
-  { valor: null, etiqueta: 'Todo' },
   { valor: 'M1', etiqueta: 'M1' },
   { valor: 'M2', etiqueta: 'M2' },
 ] as const;
+type NivelPaes = (typeof FILTROS)[number]['valor'];
+
+/** Igual que la web: M1 = lecciones M1 + bonus; M2 = M1 + M2 + bonus (el temario M2 incluye el de M1). */
+const NIVELES_VISIBLES: Record<NivelPaes, string[]> = {
+  M1: ['M1', 'bonus'],
+  M2: ['M1', 'M2', 'bonus'],
+};
 
 /** Lecciones base que en la app se presentan como etapa de Nivelación (sin tocar la BD). */
 const IDS_NIVELACION = new Set([1, 20, 21, 29]);
@@ -56,8 +64,19 @@ export default function RutaScreen() {
 function Ruta() {
   const insets = useSafeAreaInsets();
   const [lecciones, setLecciones] = useState<LeccionResumen[] | null>(null);
+  // Estado de la «Prueba del eje» de cada eje (desbloqueo e insignia ganada)
+  const [insignias, setInsignias] = useState<InsigniaEje[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [nivel, setNivel] = useState<string | null>(null);
+  const [nivel, setNivel] = useState<NivelPaes>('M1');
+
+  // Recupera el último nivel elegido (M1/M2) y lo guarda cada vez que cambia
+  useEffect(() => {
+    getNivelRuta().then((guardado) => guardado && setNivel(guardado));
+  }, []);
+  const elegirNivel = (n: NivelPaes) => {
+    setNivel(n);
+    setNivelRuta(n);
+  };
   // Eje elegido; null = el primero con lecciones pendientes
   const [elegido, setElegido] = useState<string | null>(null);
   const scroll = useRef<ScrollView>(null);
@@ -67,6 +86,9 @@ function Ruta() {
   useFocusEffect(
     useCallback(() => {
       let activo = true;
+      cargarInsignias()
+        .then((r) => activo && setInsignias(r))
+        .catch(() => undefined);
       cargarLecciones()
         .then((r) => {
           if (!activo) return;
@@ -83,7 +105,7 @@ function Ruta() {
   // Ordena M1 antes que M2 solo en la app móvil (sin modificar el campo `orden` de la BD)
   const ordenadas = useMemo(() => {
     return (lecciones ?? [])
-      .filter((l) => !nivel || l.nivel === nivel)
+      .filter((l) => NIVELES_VISIBLES[nivel].includes(l.nivel ?? ''))
       .slice()
       .sort((a, b) => prioridadNivel(a) - prioridadNivel(b) || a.orden - b.orden || a.id - b.id)
       .map((l) => ({ ...l, etapa: etiquetaEtapaMovil(l) }));
@@ -94,11 +116,16 @@ function Ruta() {
   const ejeActual = elegido ?? primeroPendiente;
   const color = COLOR_EJE[ejeActual] ?? COLOR_EJE_DEFECTO;
   const delActual = delEje(ejeActual);
-  const hechasActual = delActual.filter((l) => l.completada).length;
-  const porcentaje = delActual.length > 0 ? Math.round((hechasActual / delActual.length) * 100) : 0;
+  // El progreso no cuenta las bonus (igual que la web)
+  const progresoActual = delActual.filter((l) => l.nivel !== 'bonus');
+  const hechasActual = progresoActual.filter((l) => l.completada).length;
+  const porcentaje = progresoActual.length > 0 ? Math.round((hechasActual / progresoActual.length) * 100) : 0;
   const leccionActual = delActual.find((l) => !l.completada);
 
   const abrir = (id: number) => router.push({ pathname: '/ruta/leccion', params: { id: String(id) } });
+  const insigniaActual = insignias.find((i) => i.nombre === ejeActual);
+  const abrirPrueba = () =>
+    insigniaActual && router.push({ pathname: '/ruta/prueba-eje', params: { eje: insigniaActual.eje, nombre: insigniaActual.nombre } });
 
   const irAActual = useCallback((y: number) => {
     setTimeout(() => {
@@ -137,7 +164,7 @@ function Ruta() {
               <View style={styles.progresoTextoFila}>
                 <Text style={styles.progresoTitulo}>Tu progreso</Text>
                 <Text style={styles.progresoSub}>
-                  {hechasActual} de {delActual.length} lecciones
+                  {hechasActual} de {progresoActual.length} lecciones
                 </Text>
               </View>
               <View style={styles.progresoBarra}>
@@ -204,7 +231,7 @@ function Ruta() {
                 return (
                   <Pressable
                     key={f.etiqueta}
-                    onPress={() => setNivel(f.valor)}
+                    onPress={() => elegirNivel(f.valor)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: activo }}
                     style={[styles.filtroOpcion, activo && styles.filtroActivo]}>
@@ -220,7 +247,15 @@ function Ruta() {
             {delActual.length === 0 ? (
               <Text style={[styles.mensaje, { marginTop: Spacing.four }]}>No hay lecciones de este nivel.</Text>
             ) : (
-              <Camino key={`${ejeActual}-${nivel}`} lecciones={delActual} color={color} onAbrir={abrir} onActual={irAActual} />
+              <Camino
+                key={`${ejeActual}-${nivel}`}
+                lecciones={delActual}
+                color={color}
+                onAbrir={abrir}
+                onActual={irAActual}
+                meta={insigniaActual ? { eje: insigniaActual.eje, completo: insigniaActual.completo, metal: insigniaActual.metal } : undefined}
+                onMeta={abrirPrueba}
+              />
             )}
           </View>
 

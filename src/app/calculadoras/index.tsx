@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CampanaNotificaciones } from '@/components/notificaciones/campana';
+import { TarjetaLista, tonoDesde } from '@/components/tarjeta-lista';
 import { CALCULADORAS, ESTILO_CARD, type CategoriaCalculadora } from '@/constants/calculadoras';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
 
@@ -27,6 +28,15 @@ const CATEGORIAS: { id: Categoria; label: string }[] = [
   { id: 'salud', label: 'Salud' },
   { id: 'utilidades', label: 'Utilidades' },
 ];
+
+const NOMBRE_CATEGORIA: Record<CategoriaCalculadora, string> = {
+  escolares: 'Escolares',
+  paes: 'PAES',
+  universitarias: 'Universidad',
+  finanzas: 'Finanzas',
+  salud: 'Salud',
+  utilidades: 'Utilidades',
+};
 
 export default function CalculadorasScreen() {
   const insets = useSafeAreaInsets();
@@ -135,7 +145,7 @@ export default function CalculadorasScreen() {
           <View style={styles.emptyState}>
             <Ionicons name="search" size={32} color={colors.textMuted} />
             <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-              No encontramos calculadoras con "{busqueda}"
+              No encontramos calculadoras con «{busqueda}»
             </Text>
           </View>
         ) : (
@@ -143,42 +153,17 @@ export default function CalculadorasScreen() {
             const disponible = calc.ruta !== null;
             const estilo = ESTILO_CARD[calc.id] ?? { icono: calc.icono, color: calc.colorIcon };
             return (
-              <Pressable
+              <TarjetaLista
                 key={calc.id}
-                disabled={!disponible}
-                onPress={() => disponible && calc.ruta && router.push(calc.ruta)}
-                style={({ pressed }) => [
-                  styles.card,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    opacity: !disponible ? 0.65 : pressed ? 0.9 : 1,
-                  },
-                ]}>
-                <View
-                  style={[
-                    styles.cardIcon,
-                    { backgroundColor: `${estilo.color}2e`, borderColor: `${estilo.color}59` },
-                  ]}>
-                  <Ionicons name={estilo.icono} size={22} color={estilo.color} />
-                </View>
-                <View style={styles.cardTextCol}>
-                  <View style={styles.cardTitleRow}>
-                    <Text style={[styles.cardTitle, { color: colors.text }]}>{calc.nombre}</Text>
-                    {!disponible && (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>Pronto</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text
-                    style={[styles.cardDesc, { color: colors.textMuted }]}
-                    numberOfLines={2}>
-                    {calc.descripcion.endsWith('.') ? calc.descripcion : `${calc.descripcion}.`}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-              </Pressable>
+                titulo={calc.nombre}
+                desc={calc.descripcion.endsWith('.') ? calc.descripcion : `${calc.descripcion}.`}
+                icono={estilo.icono}
+                tono={tonoDesde(estilo.color)}
+                etiqueta={NOMBRE_CATEGORIA[calc.categoria]}
+                insignia={disponible ? undefined : 'Pronto'}
+                deshabilitada={!disponible}
+                onPress={() => calc.ruta && router.push(calc.ruta)}
+              />
             );
           })
         )}
@@ -265,55 +250,6 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: 13,
     fontWeight: '600',
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    height: 84,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  cardIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  cardTextCol: {
-    flex: 1,
-    gap: 2,
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-    flexShrink: 1,
-  },
-  badge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    backgroundColor: '#f3f4f6',
-  },
-  badgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#6b7280',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  cardDesc: {
-    fontSize: 12,
-    lineHeight: 16,
   },
   emptyState: {
     alignItems: 'center',

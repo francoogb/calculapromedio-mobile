@@ -88,6 +88,7 @@ export async function apiFetch<T = unknown>(
 
 /** Respuesta de POST /v1/resolver-foto (prueba de modelos). */
 export type ResultadoResolverFoto = {
+  pista?: string | null;
   modelo: string;
   expresion: string | null;
   pasos: string[];

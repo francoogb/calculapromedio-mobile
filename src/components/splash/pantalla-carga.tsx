@@ -25,8 +25,9 @@ const DURACION_SALIDA_MS = 450;
 /**
  * Tiempo mínimo que se ve la pantalla, para apreciar la animación aunque la sesión
  * se restaure muy rápido. Se puede bajar a 0 para quitar la espera.
+ * En desarrollo no se espera, para que las recargas sean más rápidas.
  */
-const TIEMPO_MINIMO_MS = 2500;
+const TIEMPO_MINIMO_MS = __DEV__ ? 0 : 2500;
 
 type Formula = {
   texto: string;
