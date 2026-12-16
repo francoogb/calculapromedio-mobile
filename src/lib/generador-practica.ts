@@ -3580,6 +3580,903 @@ function generarReglasProbabilidad(): EjercicioExtra[] {
   ];
 }
 
+function fraccion(n: number, d: number): string {
+  const g = mcd(n, d);
+  return `${n / g}/${d / g}`;
+}
+
+/** Completa con fracciones de relleno hasta 4 opciones de valor distinto (la correcta primero). */
+function opcionesFraccion(correcta: [number, number], malas: [number, number][]): { opciones: string[]; correcta: string } {
+  const valor = ([n, d]: [number, number]) => n / d;
+  const elegidas: [number, number][] = [correcta];
+  const relleno: [number, number][] = [
+    [1, 6],
+    [1, 3],
+    [1, 2],
+    [2, 3],
+    [5, 6],
+    [1, 4],
+    [3, 4],
+    [2, 5],
+    [3, 5],
+    [1, 5],
+  ];
+  for (const m of [...malas, ...barajar(relleno)]) {
+    if (elegidas.length === 4) break;
+    if (m[1] === 0 || m[0] > m[1]) continue;
+    if (elegidas.some((e) => Math.abs(valor(e) - valor(m)) < 1e-9)) continue;
+    elegidas.push(m);
+  }
+  const textos = elegidas.map(([n, d]) => fraccion(n, d));
+  return { opciones: barajar(textos), correcta: textos[0] };
+}
+
+function generarProbabilidadCondicional(): EjercicioExtra[] {
+  // Tabla 2 × 2: condición en la fila o en la columna
+  const a = entero(3, 12);
+  const b = entero(2, 10);
+  const c = entero(2, 10);
+  const d = entero(2, 10);
+  const n = a + b + c + d;
+  const porFila = azar([true, false]);
+  const tabla = porFila
+    ? opcionesFraccion([a, a + b], [[a, a + c], [a, n], [a + c, n]])
+    : opcionesFraccion([a, a + c], [[a, a + b], [a, n], [a + b, n]]);
+
+  // Dado con una pista
+  const dado = azar([
+    { pista: 'salió par', caras: [2, 4, 6], evento: 'sea mayor que 3', cumple: (x: number) => x > 3 },
+    { pista: 'salió un número mayor que 2', caras: [3, 4, 5, 6], evento: 'sea par', cumple: (x: number) => x % 2 === 0 },
+    { pista: 'salió impar', caras: [1, 3, 5], evento: 'sea menor que 4', cumple: (x: number) => x < 4 },
+    { pista: 'salió un número menor que 5', caras: [1, 2, 3, 4], evento: 'sea múltiplo de 3', cumple: (x: number) => x % 3 === 0 },
+    { pista: 'salió un número mayor que 1', caras: [2, 3, 4, 5, 6], evento: 'sea primo', cumple: (x: number) => [2, 3, 5].includes(x) },
+  ]);
+  const favDado = dado.caras.filter(dado.cumple);
+  const sinPista = [1, 2, 3, 4, 5, 6].filter(dado.cumple).length;
+  const opDado = opcionesFraccion([favDado.length, dado.caras.length], [
+    [favDado.length, 6],
+    [sinPista, 6],
+    [dado.caras.length, 6],
+  ]);
+
+  // Fórmula con porcentajes: P(B | A) = P(A y B) ÷ P(A)
+  const [pA, pAyB, pBdadoA] = azar([
+    [40, 10, 25],
+    [50, 20, 40],
+    [20, 5, 25],
+    [80, 20, 25],
+    [25, 10, 40],
+    [60, 15, 25],
+    [50, 35, 70],
+    [40, 30, 75],
+    [80, 60, 75],
+    [30, 6, 20],
+    [50, 10, 20],
+  ] as const);
+  const formula = azar([
+    { a: 'llegar atrasado al colegio', b: 'que haya lluvia', ctxA: 'un estudiante llegue atrasado', ctxAyB: 'llegue atrasado y llueva', preg: 'Si hoy llegó atrasado, ¿cuál es la probabilidad, en porcentaje, de que haya llovido?' },
+    { a: 'aprobar Matemática', b: 'aprobar Física', ctxA: 'un estudiante apruebe Matemática', ctxAyB: 'apruebe Matemática y Física', preg: 'Si un estudiante aprobó Matemática, ¿cuál es la probabilidad, en porcentaje, de que haya aprobado Física?' },
+    { a: 'viento', b: 'lluvia', ctxA: 'un día haya viento', ctxAyB: 'haya viento y lluvia', preg: 'Si hoy hay viento, ¿cuál es la probabilidad, en porcentaje, de que llueva?' },
+  ]);
+
+  // Independencia en una tabla
+  const indep = azar([
+    { t: [6, 4, 9, 6], si: true },
+    { t: [8, 12, 4, 6], si: true },
+    { t: [3, 6, 5, 10], si: true },
+    { t: [10, 5, 4, 2], si: true },
+    { t: [12, 4, 6, 8], si: false },
+    { t: [10, 5, 5, 10], si: false },
+    { t: [9, 3, 6, 9], si: false },
+    { t: [4, 8, 8, 4], si: false },
+  ]);
+  const [ia, ib, ic, id] = indep.t;
+  const iN = ia + ib + ic + id;
+  const opcionesIndep = ['Sí: P(taller | 1.º) = P(taller)', 'No: P(taller | 1.º) ≠ P(taller)'];
+
+  // Test médico: P(enferma | positivo)
+  const [enf, posEnf, sanas, posSanas] = azar([
+    [20, 18, 180, 18],
+    [10, 9, 90, 3],
+    [40, 36, 160, 4],
+    [50, 40, 150, 10],
+    [25, 20, 175, 30],
+    [30, 24, 170, 16],
+  ] as const);
+  const pctTest = (100 * posEnf) / (posEnf + posSanas);
+
+  return [
+    {
+      id: `pc-tabla-${a}-${b}-${c}-${d}-${porFila ? 'f' : 'c'}`,
+      tipo: 'alternativas',
+      etiqueta: 'Tabla',
+      pregunta: `En una encuesta, ${a} mujeres y ${c} hombres prefieren playa, y ${b} mujeres y ${d} hombres prefieren campo. ${
+        porFila ? 'Se elige al azar una mujer. ¿Cuál es la probabilidad de que prefiera playa?' : 'Se elige al azar a alguien que prefiere playa. ¿Cuál es la probabilidad de que sea mujer?'
+      }`,
+      opciones: tabla.opciones,
+      correcta: tabla.correcta,
+      metodo: `Lo que ya sabes es «${porFila ? 'es mujer' : 'prefiere playa'}»: su total va abajo en la fracción.`,
+      explicacion: porFila
+        ? `Mujeres: ${a} + ${b} = ${a + b}. P(playa | mujer) = ${a}/${a + b} = ${tabla.correcta}.`
+        : `Prefieren playa: ${a} + ${c} = ${a + c}. P(mujer | playa) = ${a}/${a + c} = ${tabla.correcta}.`,
+    },
+    {
+      id: `pc-dado-${dado.caras.join('')}-${favDado.join('')}`,
+      tipo: 'alternativas',
+      etiqueta: 'Dado con pista',
+      pregunta: `Se lanza un dado y te dicen que ${dado.pista}. ¿Cuál es la probabilidad de que ${dado.evento}?`,
+      opciones: opDado.opciones,
+      correcta: opDado.correcta,
+      metodo: 'Tacha las caras que ya no pueden ser y cuenta solo entre las que quedan.',
+      explicacion: `Quedan {${dado.caras.join(', ')}}: ${dado.caras.length} caras. Cumplen ${favDado.length} (${favDado.join(', ')}). P = ${opDado.correcta}.`,
+    },
+    {
+      id: `pc-formula-${pA}-${pAyB}-${formula.a.length}`,
+      tipo: 'numero',
+      etiqueta: 'Fórmula',
+      pregunta: `La probabilidad de que ${formula.ctxA} es ${pA}%, y la de que ${formula.ctxAyB} es ${pAyB}%. ${formula.preg} Escribe solo el número.`,
+      respuesta: pBdadoA,
+      metodo: 'P(B | A) = P(A y B) ÷ P(A). Divide, no multipliques.',
+      explicacion: `${(pAyB / 100).toString().replace('.', ',')} ÷ ${(pA / 100).toString().replace('.', ',')} = ${(pBdadoA / 100).toString().replace('.', ',')} = ${pBdadoA}%.`,
+    },
+    {
+      id: `pc-indep-${indep.t.join('-')}`,
+      tipo: 'alternativas',
+      etiqueta: 'Independencia',
+      pregunta: `En un colegio, ${ia} estudiantes de 1.º medio y ${ic} de 2.º medio van al taller de robótica; ${ib} de 1.º y ${id} de 2.º no van. ¿Ser de 1.º medio y ir al taller son independientes?`,
+      opciones: opcionesIndep,
+      correcta: indep.si ? opcionesIndep[0] : opcionesIndep[1],
+      metodo: 'Compara P(taller | 1.º) con P(taller) en todo el colegio. Si son iguales, son independientes.',
+      explicacion: `P(taller | 1.º) = ${ia}/${ia + ib} = ${fraccion(ia, ia + ib)} y P(taller) = ${ia + ic}/${iN} = ${fraccion(ia + ic, iN)}. ${
+        indep.si ? 'Son iguales: independientes.' : 'Son distintas: no son independientes.'
+      }`,
+    },
+    {
+      id: `pc-test-${enf}-${posEnf}-${posSanas}`,
+      tipo: 'numero',
+      etiqueta: 'Test médico',
+      pregunta: `Un test se prueba en ${enf + sanas} personas. ${enf} están enfermas y ${posEnf} de ellas dan positivo. De las ${sanas} sanas, ${posSanas} también dan positivo. Una persona da positivo. ¿Cuál es la probabilidad, en porcentaje, de que esté enferma? Escribe solo el número.`,
+      respuesta: pctTest,
+      metodo: 'La condición es «dio positivo»: el total son todos los positivos, enfermos y sanos.',
+      explicacion: `Positivos: ${posEnf} + ${posSanas} = ${posEnf + posSanas}. P(enferma | positivo) = ${posEnf}/${posEnf + posSanas} = ${pctTest}%.`,
+    },
+  ];
+}
+
+function generarEstadisticaDescriptiva(): EjercicioExtra[] {
+  // Media de 5 datos con resultado entero
+  const base = Array.from({ length: 4 }, () => entero(2, 20));
+  let quinto = entero(2, 20);
+  while ((base.reduce((s, v) => s + v, 0) + quinto) % 5 !== 0) quinto = quinto >= 20 ? 2 : quinto + 1;
+  const datosMedia = barajar([...base, quinto]);
+  const sumaMedia = datosMedia.reduce((s, v) => s + v, 0);
+
+  // Mediana con cantidad impar (7 datos)
+  const impares = Array.from({ length: 7 }, () => entero(1, 30));
+  const ordImpares = [...impares].sort((x, y) => x - y);
+
+  // Mediana con cantidad par (6 datos) y resultado entero
+  let pares: number[] = [];
+  let ordPares: number[] = [];
+  do {
+    pares = Array.from({ length: 6 }, () => entero(1, 30));
+    ordPares = [...pares].sort((x, y) => x - y);
+  } while ((ordPares[2] + ordPares[3]) % 2 !== 0 || ordPares[2] === ordPares[3]);
+  const medianaPar = (ordPares[2] + ordPares[3]) / 2;
+
+  // Moda única en una lista de tallas
+  const tallas = [36, 37, 38, 39, 40, 41, 42];
+  const modaTalla = azar(tallas);
+  const otras = barajar(tallas.filter((t) => t !== modaTalla)).slice(0, 4);
+  const listaTallas = barajar([modaTalla, modaTalla, modaTalla, otras[0], otras[0], otras[1], otras[2], otras[3]]);
+
+  // Puntaje que falta para un promedio
+  const nPruebas = azar([3, 4, 5]);
+  const promActual = azar([50, 55, 60, 65, 70]);
+  const sube = azar([2, 3, 4, 5]);
+  const promDeseado = promActual + sube;
+  const falta = promDeseado * (nPruebas + 1) - promActual * nPruebas;
+
+  const caso = azar([
+    { texto: 'Una tienda quiere saber qué talla de polera pedir en mayor cantidad.', c: 'Moda' },
+    { texto: 'Se quiere resumir los sueldos de una empresa donde el gerente gana 15 veces más que el resto.', c: 'Mediana' },
+    { texto: 'Se calcula la nota final de una asignatura en que todas las pruebas valen lo mismo.', c: 'Media' },
+    { texto: 'Se quiere saber cuál es el deporte favorito del curso.', c: 'Moda' },
+    { texto: 'Se resume el precio de las casas de un barrio donde hay una mansión muy cara.', c: 'Mediana' },
+  ]);
+
+  return [
+    {
+      id: `ed-media-${datosMedia.join('-')}`,
+      tipo: 'numero',
+      etiqueta: 'Media',
+      pregunta: `Calcula la media de estos datos: ${datosMedia.join(', ')}.`,
+      respuesta: sumaMedia / 5,
+      metodo: 'Suma todos los datos y divide por la cantidad (5).',
+      explicacion: `${datosMedia.join(' + ')} = ${sumaMedia}. ${sumaMedia} ÷ 5 = ${sumaMedia / 5}.`,
+    },
+    {
+      id: `ed-mediana7-${impares.join('-')}`,
+      tipo: 'numero',
+      etiqueta: 'Mediana',
+      pregunta: `¿Cuál es la mediana de estos 7 datos? ${impares.join(', ')}.`,
+      respuesta: ordImpares[3],
+      metodo: 'Ordena de menor a mayor y toma el dato del centro (el 4.º).',
+      explicacion: `Ordenados: ${ordImpares.join(', ')}. El del centro es ${ordImpares[3]}.`,
+    },
+    {
+      id: `ed-mediana6-${pares.join('-')}`,
+      tipo: 'numero',
+      etiqueta: 'Mediana (cantidad par)',
+      pregunta: `¿Cuál es la mediana de estos 6 datos? ${pares.join(', ')}.`,
+      respuesta: medianaPar,
+      metodo: 'Ordena. Con 6 datos hay dos en el centro (3.º y 4.º): promédialos.',
+      explicacion: `Ordenados: ${ordPares.join(', ')}. (${ordPares[2]} + ${ordPares[3]}) ÷ 2 = ${medianaPar}.`,
+    },
+    {
+      id: `ed-moda-${listaTallas.join('-')}`,
+      tipo: 'numero',
+      etiqueta: 'Moda',
+      pregunta: `Tallas de zapatillas vendidas en un día: ${listaTallas.join(', ')}. ¿Cuál es la moda?`,
+      respuesta: modaTalla,
+      metodo: 'Cuenta cuántas veces aparece cada talla. La moda es la que más se repite.',
+      explicacion: `La talla ${modaTalla} aparece 3 veces; ninguna otra aparece tanto.`,
+    },
+    {
+      id: `ed-falta-${nPruebas}-${promActual}-${promDeseado}`,
+      tipo: 'numero',
+      etiqueta: 'Lo que falta',
+      pregunta: `Una estudiante tiene ${nPruebas} pruebas con promedio ${promActual} puntos. ¿Cuántos puntos necesita en la siguiente para que su promedio sea ${promDeseado}? Todas valen lo mismo.`,
+      respuesta: falta,
+      metodo: 'Suma necesaria = promedio deseado × cantidad total de pruebas. Réstale lo que ya suma.',
+      explicacion: `Necesita ${promDeseado} × ${nPruebas + 1} = ${promDeseado * (nPruebas + 1)}. Ya tiene ${promActual} × ${nPruebas} = ${promActual * nPruebas}. Le faltan ${falta}.`,
+    },
+    {
+      id: `ed-cual-${caso.texto.length}`,
+      tipo: 'alternativas',
+      etiqueta: '¿Qué medida?',
+      pregunta: `${caso.texto} ¿Qué medida conviene usar?`,
+      opciones: barajar(['Media', 'Mediana', 'Moda']),
+      correcta: caso.c,
+      metodo: '¿Lo que más se repite? Moda. ¿Hay datos extremos? Mediana. ¿Todos cuentan por igual? Media.',
+      explicacion:
+        caso.c === 'Moda'
+          ? 'Se busca lo que más se repite: la moda.'
+          : caso.c === 'Mediana'
+            ? 'Un dato extremo arrastra la media; la mediana se mantiene en el centro.'
+            : 'Todos los datos cuentan por igual: la media.',
+    },
+  ];
+}
+
+/** 2,4 con coma decimal y sin ceros sobrantes. */
+function decimalCl(v: number): string {
+  return String(Math.round(v * 100) / 100).replace('.', ',');
+}
+
+function generarTablasGraficos(): EjercicioExtra[] {
+  // Frecuencia relativa en porcentaje
+  const n = azar([20, 25, 40, 50]);
+  // Con n = 40 solo una f par da porcentaje entero
+  const pctOk = n === 40 ? 2 * entero(1, 19) : entero(1, n - 1);
+
+  // Tabla de notas: frecuencia acumulada y «k o más»
+  const notas = [4, 5, 6, 7];
+  const fNotas = notas.map(() => entero(2, 9));
+  const nNotas = fNotas.reduce((s, v) => s + v, 0);
+  const k = azar([1, 2]);
+  const acumK = fNotas.slice(0, k + 1).reduce((s, v) => s + v, 0);
+  const masQue = nNotas - acumK;
+  const tablaTxt = notas.map((x, i) => `${fNotas[i]} con ${x}`).join(', ');
+
+  // Promedio desde una tabla: valores 0 a 3
+  let fp: number[] = [];
+  let suma = 0;
+  let np = 0;
+  let naive = 0;
+  do {
+    fp = [0, 1, 2, 3].map(() => entero(1, 6));
+    np = fp.reduce((s, v) => s + v, 0);
+    suma = fp.reduce((s, v, i) => s + v * i, 0);
+    naive = 1.5;
+  } while ((suma * 10) % np !== 0 || suma === 6 || Math.abs(suma / np - naive) < 1e-9 || Math.abs(suma / 4 - suma / np) < 1e-9);
+  const promedio = suma / np;
+  const opcionesProm = barajar([decimalCl(promedio), decimalCl(suma / 4), '1,5', String(suma)]);
+
+  // Moda desde la tabla
+  const cats = ['fútbol', 'básquetbol', 'vóleibol', 'tenis'];
+  let fm: number[] = [];
+  do fm = cats.map(() => entero(2, 12));
+  while (fm.filter((v) => v === Math.max(...fm)).length !== 1);
+  const moda = cats[fm.indexOf(Math.max(...fm))];
+
+  const grafico = azar([
+    { texto: 'Mostrar cómo cambió la cantidad de lluvia mes a mes durante un año.', c: 'Línea' },
+    { texto: 'Mostrar qué porcentaje del presupuesto del colegio va a cada área.', c: 'Circular' },
+    { texto: 'Comparar cuántos estudiantes eligió cada electivo.', c: 'Barras' },
+    { texto: 'Mostrar la evolución del precio de la bencina semana a semana.', c: 'Línea' },
+    { texto: 'Mostrar qué parte del día dedicas a dormir, estudiar y otras actividades.', c: 'Circular' },
+    { texto: 'Comparar las ventas de cada sabor de helado en un día.', c: 'Barras' },
+  ]);
+
+  return [
+    {
+      id: `tg-fr-${n}-${pctOk}`,
+      tipo: 'numero',
+      etiqueta: 'Frecuencia relativa',
+      pregunta: `En una encuesta a ${n} personas, ${pctOk} prefieren el campo. ¿Cuál es la frecuencia relativa de «campo», en porcentaje? Escribe solo el número.`,
+      respuesta: (100 * pctOk) / n,
+      metodo: 'fr = f ÷ n. Multiplica por 100 para el porcentaje.',
+      explicacion: `${pctOk} ÷ ${n} = ${decimalCl(pctOk / n)} = ${(100 * pctOk) / n}%.`,
+    },
+    {
+      id: `tg-acum-${fNotas.join('-')}-${k}`,
+      tipo: 'numero',
+      etiqueta: 'Frecuencia acumulada',
+      pregunta: `Notas de un curso: ${tablaTxt}. ¿Cuántos estudiantes tienen nota ${notas[k]} o menos?`,
+      respuesta: acumK,
+      metodo: `Suma las f desde la primera fila hasta la del ${notas[k]}: es la F de esa nota.`,
+      explicacion: `${fNotas.slice(0, k + 1).join(' + ')} = ${acumK}.`,
+    },
+    {
+      id: `tg-mas-${fNotas.join('-')}-${k}`,
+      tipo: 'numero',
+      etiqueta: 'Más que',
+      pregunta: `Notas de un curso: ${tablaTxt}. ¿Cuántos estudiantes tienen nota mayor que ${notas[k]}?`,
+      respuesta: masQue,
+      metodo: `Total menos la F del ${notas[k]}, o suma las f de las filas de abajo.`,
+      explicacion: `Total ${nNotas}. ${nNotas} − ${acumK} = ${masQue}.`,
+    },
+    {
+      id: `tg-prom-${fp.join('-')}`,
+      tipo: 'alternativas',
+      etiqueta: 'Promedio desde tabla',
+      pregunta: `Cantidad de hermanos de un grupo: ${fp[0]} personas tienen 0, ${fp[1]} tienen 1, ${fp[2]} tienen 2 y ${fp[3]} tienen 3. ¿Cuál es el promedio de hermanos?`,
+      opciones: opcionesProm,
+      correcta: decimalCl(promedio),
+      metodo: 'Multiplica cada cantidad de hermanos por su f, suma y divide por el total de personas.',
+      explicacion: `Σ = 0·${fp[0]} + 1·${fp[1]} + 2·${fp[2]} + 3·${fp[3]} = ${suma}. Personas: ${np}. ${suma} ÷ ${np} = ${decimalCl(promedio)}.`,
+    },
+    {
+      id: `tg-moda-${fm.join('-')}`,
+      tipo: 'alternativas',
+      etiqueta: 'Moda desde tabla',
+      pregunta: `Deporte favorito: ${cats.map((c, i) => `${c} ${fm[i]}`).join(', ')}. ¿Cuál es la moda?`,
+      opciones: barajar([...cats]),
+      correcta: moda,
+      metodo: 'La moda es el dato con la frecuencia más alta.',
+      explicacion: `${moda} tiene la f más alta (${Math.max(...fm)}).`,
+    },
+    {
+      id: `tg-graf-${grafico.texto.length}`,
+      tipo: 'alternativas',
+      etiqueta: '¿Qué gráfico?',
+      pregunta: `${grafico.texto} ¿Qué gráfico conviene?`,
+      opciones: barajar(['Barras', 'Circular', 'Línea']),
+      correcta: grafico.c,
+      metodo: 'Barras para comparar categorías, circular para partes de un total y línea para cambios en el tiempo.',
+      explicacion:
+        grafico.c === 'Línea' ? 'Cambia en el tiempo: línea.' : grafico.c === 'Circular' ? 'Son partes de un total: circular.' : 'Se comparan categorías: barras.',
+    },
+  ];
+}
+
+/** n datos enteros distintos entre min y max, de menor a mayor. */
+function datosOrdenados(n: number, min: number, max: number): number[] {
+  const set = new Set<number>();
+  while (set.size < n) set.add(entero(min, max));
+  return [...set].sort((a, b) => a - b);
+}
+
+/** Baraja hasta que la lista no quede ya ordenada. */
+function desordenar(orden: number[]): number[] {
+  let lista = barajar(orden);
+  while (lista.every((v, i) => v === orden[i])) lista = barajar(orden);
+  return lista;
+}
+
+function generarMedidasPosicion(): EjercicioExtra[] {
+  // Q1 con n = 8 (promedio entero de los dos centrales de la mitad de abajo)
+  let par: number[] = [];
+  do par = datosOrdenados(8, 2, 40);
+  while ((par[1] + par[2]) % 2 !== 0);
+  const q1Par = (par[1] + par[2]) / 2;
+
+  // RIC con n impar (7 u 11): Q1 y Q3 son datos de la lista
+  const nImpar = azar([7, 11]);
+  const impar = datosOrdenados(nImpar, 1, 60);
+  const mitad = (nImpar - 1) / 2;
+  const q1Impar = impar[(mitad - 1) / 2];
+  const q3Impar = impar[mitad + 1 + (mitad - 1) / 2];
+  const ric = q3Impar - q1Impar;
+
+  // Porcentaje entre dos de los cinco números
+  const nombres = ['el mínimo', 'Q1', 'Q2', 'Q3', 'el máximo'];
+  const [desde, hasta] = azar([
+    [1, 3],
+    [0, 1],
+    [2, 4],
+    [0, 3],
+    [3, 4],
+    [1, 4],
+    [0, 2],
+  ]);
+  const pctTramo = (hasta - desde) * 25;
+  const base = entero(3, 6) * 10;
+  const cinco = [base, base + entero(1, 3) * 10, base + 40 + entero(0, 1) * 10, base + 70 + entero(0, 2) * 10, base + 130];
+
+  // Percentil ↔ cuartil
+  const equivalencia = azar([
+    { p: 'P25', q: 'Q1' },
+    { p: 'P50', q: 'Q2 (la mediana)' },
+    { p: 'P75', q: 'Q3' },
+  ]);
+
+  // Límite superior de atípicos (RIC par para que 1,5·RIC sea entero)
+  const q1L = entero(5, 40);
+  const ricL = 2 * entero(3, 12);
+  const q3L = q1L + ricL;
+  const limite = q3L + (3 * ricL) / 2;
+
+  // Comparar dos cajones con la misma mediana
+  const med = entero(10, 20) * 5;
+  const ancho = [2 * entero(2, 4), 2 * entero(6, 9)];
+  const masAncho = azar([0, 1]);
+  const ricA = masAncho === 0 ? ancho[1] : ancho[0];
+  const ricB = masAncho === 0 ? ancho[0] : ancho[1];
+  const curso = masAncho === 0 ? 'Curso A' : 'Curso B';
+
+  return [
+    {
+      id: `mp-q1par-${par.join('-')}`,
+      tipo: 'numero',
+      etiqueta: 'Q1 con n par',
+      pregunta: `Datos: ${desordenar(par).join(', ')}. ¿Cuánto vale el primer cuartil (Q1)?`,
+      respuesta: q1Par,
+      metodo: 'Ordena. Con 8 datos, la mitad de abajo son los 4 primeros; Q1 es el promedio de sus dos centrales.',
+      explicacion: `Ordenados: ${par.join(', ')}. Mitad de abajo: ${par.slice(0, 4).join(', ')}. Q1 = (${par[1]} + ${par[2]}) ÷ 2 = ${q1Par}.`,
+    },
+    {
+      id: `mp-ric-${impar.join('-')}`,
+      tipo: 'numero',
+      etiqueta: 'Rango intercuartílico',
+      pregunta: `Datos ordenados: ${impar.join(', ')}. ¿Cuánto vale el rango intercuartílico (RIC)?`,
+      respuesta: ric,
+      metodo: `Q2 es el dato del centro y no entra en las mitades. Q1 y Q3 son el centro de cada mitad de ${mitad} datos. RIC = Q3 − Q1.`,
+      explicacion: `Q2 = ${impar[mitad]}. Q1 = ${q1Impar} y Q3 = ${q3Impar}. RIC = ${q3Impar} − ${q1Impar} = ${ric}.`,
+    },
+    {
+      id: `mp-pct-${cinco.join('-')}-${desde}-${hasta}`,
+      tipo: 'alternativas',
+      etiqueta: 'Leer el cajón',
+      pregunta: `Un diagrama de cajón tiene mínimo ${cinco[0]}, Q1 = ${cinco[1]}, Q2 = ${cinco[2]}, Q3 = ${cinco[3]} y máximo ${cinco[4]}. ¿Qué porcentaje de los datos está entre ${cinco[desde]} y ${cinco[hasta]}?`,
+      opciones: ['25%', '50%', '75%', '100%'],
+      correcta: `${pctTramo}%`,
+      metodo: 'Cada tramo del diagrama (mín–Q1, Q1–Q2, Q2–Q3, Q3–máx) guarda el 25% de los datos.',
+      explicacion: `De ${nombres[desde]} a ${nombres[hasta]} hay ${hasta - desde} tramo${hasta - desde === 1 ? '' : 's'} de 25%: ${pctTramo}%.`,
+    },
+    {
+      id: `mp-equiv-${equivalencia.p}`,
+      tipo: 'alternativas',
+      etiqueta: 'Percentil y cuartil',
+      pregunta: `¿A qué medida equivale el percentil ${equivalencia.p}?`,
+      opciones: ['Q1', 'Q2 (la mediana)', 'Q3', 'El máximo'],
+      correcta: equivalencia.q,
+      metodo: 'El percentil k deja el k% de los datos debajo. Los cuartiles dejan 25%, 50% y 75%.',
+      explicacion: `${equivalencia.p} deja el ${equivalencia.p.slice(1)}% de los datos debajo: es ${equivalencia.q}.`,
+    },
+    {
+      id: `mp-lim-${q1L}-${q3L}`,
+      tipo: 'numero',
+      etiqueta: 'Límite de atípicos',
+      pregunta: `En un diagrama de cajón, Q1 = ${q1L} y Q3 = ${q3L}. ¿Cuál es el límite superior (Q3 + 1,5 · RIC) sobre el que un dato es atípico?`,
+      respuesta: limite,
+      metodo: 'RIC = Q3 − Q1. Multiplica por 1,5 y súmalo a Q3.',
+      explicacion: `RIC = ${q3L} − ${q1L} = ${ricL}. 1,5 · ${ricL} = ${(3 * ricL) / 2}. Límite = ${q3L} + ${(3 * ricL) / 2} = ${limite}.`,
+    },
+    {
+      id: `mp-comp-${med}-${ricA}-${ricB}`,
+      tipo: 'alternativas',
+      etiqueta: 'Comparar cajones',
+      pregunta: `Dos cursos tienen mediana ${med}. En el Curso A, Q1 = ${med - ricA / 2} y Q3 = ${med + ricA / 2}; en el Curso B, Q1 = ${med - ricB / 2} y Q3 = ${med + ricB / 2}. ¿En qué curso el 50% central de los datos está más disperso?`,
+      opciones: ['Curso A', 'Curso B', 'Igual en ambos'],
+      correcta: curso,
+      metodo: 'La dispersión del 50% central es el RIC = Q3 − Q1, el ancho del cajón. La mediana no la mide.',
+      explicacion: `RIC del Curso A = ${ricA} y del Curso B = ${ricB}. Más disperso: ${curso}.`,
+    },
+  ];
+}
+
+function factorial(n: number): number {
+  let f = 1;
+  for (let i = 2; i <= n; i++) f *= i;
+  return f;
+}
+
+/** n · (n − 1) · … con r factores: ordenar r de n (permutación). */
+function variacion(n: number, r: number): number {
+  let p = 1;
+  for (let i = 0; i < r; i++) p *= n - i;
+  return p;
+}
+
+/** Elegir r de n sin orden (combinación). */
+function combinacion(n: number, r: number): number {
+  return variacion(n, r) / factorial(r);
+}
+
+function factores(n: number, r: number): string {
+  return Array.from({ length: r }, (_, i) => n - i).join(' · ');
+}
+
+function generarPermutacionCombinatoria(): EjercicioExtra[] {
+  // Principio multiplicativo
+  const x = entero(2, 6);
+  const y = entero(2, 5);
+  const z = entero(2, 4);
+  const mult = azar([
+    {
+      pregunta: `Para la salida tienes ${x} poleras, ${y} pantalones y ${z} pares de zapatillas. ¿Cuántas tenidas distintas puedes armar con una prenda de cada tipo?`,
+      partes: 'poleras, pantalones y zapatillas',
+    },
+    {
+      pregunta: `Un local de sándwiches ofrece ${x} tipos de pan, ${y} rellenos y ${z} salsas. Si eliges uno de cada uno, ¿cuántos sándwiches distintos puedes pedir?`,
+      partes: 'panes, rellenos y salsas',
+    },
+    {
+      pregunta: `Para ir de tu casa al colegio hay ${x} caminos hasta la plaza, ${y} desde la plaza hasta la avenida y ${z} desde la avenida hasta el colegio. ¿Cuántos recorridos distintos hay?`,
+      partes: 'los tramos del recorrido',
+    },
+  ]);
+
+  // Permutación: ordenar a todos o solo algunos lugares
+  const enFila = azar([true, false]);
+  const nFila = entero(4, 6);
+  const nPodio = entero(6, 12);
+  const rPodio = azar([2, 3]);
+  const perm = enFila
+    ? {
+        id: `pcb-fila-${nFila}`,
+        pregunta: `¿De cuántas formas distintas se pueden ordenar ${nFila} amigos en una fila para una foto?`,
+        respuesta: factorial(nFila),
+        metodo: `El 1.er lugar tiene ${nFila} opciones, el 2.º una menos, y así hasta el último: ${nFila}!.`,
+        explicacion: `${nFila}! = ${factores(nFila, nFila)} = ${factorial(nFila)}.`,
+      }
+    : {
+        id: `pcb-podio-${nPodio}-${rPodio}`,
+        pregunta:
+          rPodio === 3
+            ? `En una carrera corren ${nPodio} estudiantes. ¿De cuántas formas distintas pueden quedar el 1.º, el 2.º y el 3.er lugar?`
+            : `Entre ${nPodio} postulantes se elige un presidente y un vicepresidente. ¿De cuántas formas distintas se puede hacer?`,
+        respuesta: variacion(nPodio, rPodio),
+        metodo: `Importa el orden y nadie se repite: ${rPodio} factores, empezando en ${nPodio} y bajando de a uno.`,
+        explicacion: `${factores(nPodio, rPodio)} = ${variacion(nPodio, rPodio)}.`,
+      };
+
+  // Combinación
+  const nComb = entero(5, 10);
+  const rComb = azar([2, 3]);
+  const comb = azar([
+    `De ${nComb} compañeros se eligen ${rComb} para el equipo de debate, sin cargos. ¿De cuántas formas se puede formar el equipo?`,
+    `Una heladería tiene ${nComb} sabores. ¿Cuántas copas distintas de ${rComb} sabores diferentes se pueden armar? (El orden de los sabores no importa.)`,
+    `Debes elegir ${rComb} de ${nComb} libros para llevar de vacaciones. ¿De cuántas formas puedes elegirlos?`,
+  ]);
+
+  // ¿Qué cálculo corresponde?
+  const nCalc = entero(6, 9);
+  const calc = azar([
+    { texto: `Elegir presidente, secretario y tesorero entre ${nCalc} postulantes.`, orden: true },
+    { texto: `Formar un código de 3 letras distintas usando ${nCalc} letras.`, orden: true },
+    { texto: `Ordenar a 3 de ${nCalc} corredores en el podio.`, orden: true },
+    { texto: `Elegir 3 de ${nCalc} compañeros para un equipo, sin cargos.`, orden: false },
+    { texto: `Elegir 3 de ${nCalc} sabores para una copa de helado.`, orden: false },
+    { texto: `Repartir una mano de 3 cartas tomadas de ${nCalc} cartas.`, orden: false },
+  ]);
+  const opPerm = factores(nCalc, 3);
+  const opComb = `${factores(nCalc, 3)} ÷ 3!`;
+  const opcionesCalc = [opPerm, opComb, `${nCalc} · ${nCalc} · ${nCalc}`, `${nCalc} + ${nCalc - 1} + ${nCalc - 2}`];
+
+  // Juntos o «al menos uno»
+  const juntos = azar([true, false]);
+  const nJ = entero(4, 6);
+  const h = entero(4, 6);
+  const m = entero(2, 4);
+  const cierre = juntos
+    ? {
+        id: `pcb-juntos-${nJ}`,
+        etiqueta: 'Juntos',
+        pregunta: `${nJ} amigos se ordenan en una fila para una foto, y dos de ellos quieren estar juntos. ¿De cuántas formas se pueden ordenar? Escribe solo el número.`,
+        respuesta: factorial(nJ - 1) * 2,
+        metodo: 'Pega a los dos en un bloque: ordena las piezas y multiplica por las 2 formas de ordenar el bloque por dentro.',
+        explicacion: `Piezas: ${nJ - 1}. ${nJ - 1}! · 2! = ${factorial(nJ - 1)} · 2 = ${factorial(nJ - 1) * 2}.`,
+      }
+    : {
+        id: `pcb-almenos-${h}-${m}`,
+        etiqueta: 'Al menos uno',
+        pregunta: `Hay ${h} hombres y ${m} mujeres. Se elige una comisión de 3 personas, sin cargos. ¿Cuántas comisiones tienen al menos una mujer? Escribe solo el número.`,
+        respuesta: combinacion(h + m, 3) - combinacion(h, 3),
+        metodo: 'Al menos una mujer = todas las comisiones − las que tienen solo hombres.',
+        explicacion: `Todas: ${factores(h + m, 3)} ÷ 3! = ${combinacion(h + m, 3)}. Solo hombres: ${factores(h, 3)} ÷ 3! = ${combinacion(h, 3)}. ${combinacion(h + m, 3)} − ${combinacion(h, 3)} = ${combinacion(h + m, 3) - combinacion(h, 3)}.`,
+      };
+
+  return [
+    {
+      id: `pcb-mult-${x}-${y}-${z}-${mult.partes.length}`,
+      tipo: 'numero',
+      etiqueta: 'Multiplicativo',
+      pregunta: `${mult.pregunta} Escribe solo el número.`,
+      respuesta: x * y * z,
+      metodo: `Eliges una cosa «y» otra «y» otra: multiplica las opciones de ${mult.partes}.`,
+      explicacion: `${x} · ${y} · ${z} = ${x * y * z}.`,
+    },
+    {
+      id: perm.id,
+      tipo: 'numero',
+      etiqueta: 'Permutación',
+      pregunta: `${perm.pregunta} Escribe solo el número.`,
+      respuesta: perm.respuesta,
+      metodo: perm.metodo,
+      explicacion: perm.explicacion,
+    },
+    {
+      id: `pcb-comb-${nComb}-${rComb}-${comb.length}`,
+      tipo: 'numero',
+      etiqueta: 'Combinación',
+      pregunta: `${comb} Escribe solo el número.`,
+      respuesta: combinacion(nComb, rComb),
+      metodo: `El orden no importa: cuenta con orden (${factores(nComb, rComb)}) y divide por ${rComb}!.`,
+      explicacion: `${factores(nComb, rComb)} ÷ ${rComb}! = ${variacion(nComb, rComb)} ÷ ${factorial(rComb)} = ${combinacion(nComb, rComb)}.`,
+    },
+    {
+      id: `pcb-calc-${nCalc}-${calc.texto.length}`,
+      tipo: 'alternativas',
+      etiqueta: '¿Qué cálculo?',
+      pregunta: `¿Qué cálculo da la cantidad de formas? ${calc.texto}`,
+      opciones: barajar(opcionesCalc),
+      correcta: calc.orden ? opPerm : opComb,
+      metodo: 'Cambia a dos de lugar: si el resultado es otro, importa el orden y no se divide. Nadie puede elegirse dos veces.',
+      explicacion: calc.orden
+        ? `Importa el orden y no se repite: ${opPerm} = ${variacion(nCalc, 3)}.`
+        : `No importa el orden: ${opComb} = ${combinacion(nCalc, 3)}.`,
+    },
+    {
+      id: cierre.id,
+      tipo: 'numero',
+      etiqueta: cierre.etiqueta,
+      pregunta: cierre.pregunta,
+      respuesta: cierre.respuesta,
+      metodo: cierre.metodo,
+      explicacion: cierre.explicacion,
+    },
+  ];
+}
+
+/** Desviaciones (suman 0) con varianza entera: los datos se arman sumándolas a una media. */
+const DESVIOS_VARIANZA: number[][] = [
+  [-2, 2],
+  [-1, -1, 1, 1],
+  [-3, -1, 1, 3],
+  [-2, -1, 0, 1, 2],
+  [-3, -1, 0, 1, 3],
+  [-4, -2, 0, 2, 4],
+  [-3, -3, 3, 3],
+  [-2, -2, 2, 2],
+  [-3, -1, -1, 0, 0, 5],
+  [-6, 0, 0, 6],
+];
+
+function generarMedidasDispersion(): EjercicioExtra[] {
+  // Rango, a veces con un dato atípico
+  const baseRango = entero(8, 20);
+  const rangoDatos = barajar([...Array.from({ length: 5 }, () => baseRango + entero(0, 8)), ...(azar([true, false]) ? [baseRango + entero(20, 35)] : [])]);
+  const rango = Math.max(...rangoDatos) - Math.min(...rangoDatos);
+  const ctxRango = azar([
+    { texto: 'Los minutos que tardaron unos corredores fueron', unidad: 'minutos' },
+    { texto: 'Las canastas de un jugador en sus partidos fueron', unidad: 'canastas' },
+    { texto: 'Los goles de un equipo de balonmano en sus partidos fueron', unidad: 'goles' },
+  ]);
+
+  // Varianza desde los datos
+  const desv = azar(DESVIOS_VARIANZA);
+  const mediaV = entero(5, 15);
+  const datosV = barajar(desv.map((d) => mediaV + d));
+  const sumaCuad = desv.reduce((s, d) => s + d * d, 0);
+  const varianza = sumaCuad / desv.length;
+
+  // Desviación estándar desde la varianza
+  const sigma = entero(2, 12);
+  const unidadSigma = azar([
+    { var: 'cm²', u: 'cm', que: 'las estaturas de un equipo' },
+    { var: 'puntos²', u: 'puntos', que: 'los puntajes de un ensayo' },
+    { var: 'kg²', u: 'kg', que: 'los pesos de unas mochilas' },
+  ]);
+
+  // ¿Qué grupo es más homogéneo?
+  const sA = entero(2, 15);
+  let sB = entero(2, 15);
+  while (sB === sA) sB = entero(2, 15);
+  const mA = entero(45, 65);
+  const mB = entero(45, 65);
+  const opcionesHomog = ['El grupo A', 'El grupo B', 'No se puede saber: las medias son distintas'];
+  const fmt = (x: number) => (x / 10).toString().replace('.', ',');
+
+  // Transformaciones
+  const s0 = entero(2, 6);
+  const suma = entero(1, 10);
+  const k = entero(2, 4);
+  const transf = azar([
+    { op: `se le suma ${suma} puntos a cada puntaje`, pide: 'la nueva desviación estándar', resp: s0, expl: `Sumar a todos no cambia σ: sigue siendo ${s0}.` },
+    { op: `se multiplica cada puntaje por ${k}`, pide: 'la nueva desviación estándar', resp: s0 * k, expl: `Multiplicar por ${k} multiplica σ por ${k}: ${s0} · ${k} = ${s0 * k}.` },
+    { op: `se multiplica cada puntaje por ${k}`, pide: 'la nueva varianza', resp: s0 * s0 * k * k, expl: `σ² = ${s0}² = ${s0 * s0}. Multiplicar por ${k} multiplica σ² por ${k}² = ${k * k}: ${s0 * s0} · ${k * k} = ${s0 * s0 * k * k}.` },
+    { op: `se suma ${suma} a cada puntaje y luego se multiplica cada resultado por ${k}`, pide: 'la nueva desviación estándar', resp: s0 * k, expl: `El + ${suma} no cambia σ; el × ${k} la multiplica: ${s0} · ${k} = ${s0 * k}.` },
+  ]);
+
+  return [
+    {
+      id: `md-rango-${rangoDatos.join('-')}`,
+      tipo: 'numero',
+      etiqueta: 'Rango',
+      pregunta: `${ctxRango.texto} ${rangoDatos.join(', ')}. ¿Cuál es el rango? Escribe solo el número.`,
+      respuesta: rango,
+      metodo: 'Rango = dato más grande − dato más chico. Incluye los datos atípicos.',
+      explicacion: `${Math.max(...rangoDatos)} − ${Math.min(...rangoDatos)} = ${rango} ${ctxRango.unidad}.`,
+    },
+    {
+      id: `md-var-${datosV.join('-')}`,
+      tipo: 'numero',
+      etiqueta: 'Varianza',
+      pregunta: `Calcula la varianza de los datos ${datosV.join(', ')}. Escribe solo el número.`,
+      respuesta: varianza,
+      metodo: 'Calcula la media, resta la media a cada dato, eleva al cuadrado, suma y divide por la cantidad de datos.',
+      explicacion: `Media ${mediaV}. Distancias: ${desv.map((d) => (d < 0 ? `−${-d}` : String(d))).join(', ')}. Cuadrados: ${desv.map((d) => d * d).join(' + ')} = ${sumaCuad}. σ² = ${sumaCuad} ÷ ${desv.length} = ${varianza}.`,
+    },
+    {
+      id: `md-sigma-${sigma}-${unidadSigma.u}`,
+      tipo: 'numero',
+      etiqueta: 'Desviación estándar',
+      pregunta: `La varianza de ${unidadSigma.que} es ${sigma * sigma} ${unidadSigma.var}. ¿Cuál es la desviación estándar, en ${unidadSigma.u}? Escribe solo el número.`,
+      respuesta: sigma,
+      metodo: 'σ = √σ²: busca el número que multiplicado por sí mismo da la varianza.',
+      explicacion: `√${sigma * sigma} = ${sigma} ${unidadSigma.u}.`,
+    },
+    {
+      id: `md-homog-${mA}-${sA}-${mB}-${sB}`,
+      tipo: 'alternativas',
+      etiqueta: 'Homogeneidad',
+      pregunta: `En un ensayo, el grupo A promedió ${mA} puntos con desviación estándar ${fmt(sA)}, y el grupo B promedió ${mB} puntos con desviación estándar ${fmt(sB)}. ¿Qué grupo tiene resultados más homogéneos?`,
+      opciones: opcionesHomog,
+      correcta: sA < sB ? opcionesHomog[0] : opcionesHomog[1],
+      metodo: 'La homogeneidad la dice la desviación estándar, no el promedio: la más chica es la del grupo más parejo.',
+      explicacion: `σ de A = ${fmt(sA)} y σ de B = ${fmt(sB)}. Es más homogéneo el grupo ${sA < sB ? 'A' : 'B'}.`,
+    },
+    {
+      id: `md-transf-${s0}-${suma}-${k}-${transf.op.length}-${transf.pide.length}`,
+      tipo: 'numero',
+      etiqueta: 'Transformaciones',
+      pregunta: `Los puntajes de un curso tienen desviación estándar ${s0}. Si ${transf.op}, ¿cuál es ${transf.pide}? Escribe solo el número.`,
+      respuesta: transf.resp,
+      metodo: 'Sumar lo mismo a todos no cambia σ ni σ². Multiplicar por k multiplica σ por k y σ² por k².',
+      explicacion: transf.expl,
+    },
+  ];
+}
+
+function generarDistribucionBinomial(): EjercicioExtra[] {
+  // Media μ = n · p (entera)
+  const pares: [number, number][] = [];
+  for (const n of [20, 40, 50, 60, 100, 200, 300]) for (const p of [5, 10, 20, 25, 30, 40, 50]) if ((n * p) % 100 === 0) pares.push([n, p]);
+  const [nMedia, pMedia] = azar(pares);
+  const ctxMedia = azar([
+    { texto: `Una máquina produce un ${pMedia}% de piezas defectuosas. En un lote de ${nMedia} piezas, ¿cuántas defectuosas se esperan?`, que: 'piezas defectuosas' },
+    { texto: `Un ${pMedia}% de los pasajeros llega tarde a un vuelo. En un vuelo con ${nMedia} pasajeros, ¿cuántos se espera que lleguen tarde?`, que: 'pasajeros atrasados' },
+    { texto: `Una semilla germina con probabilidad ${pMedia}%. Si se siembran ${nMedia}, ¿cuántas se espera que germinen?`, que: 'semillas' },
+  ]);
+
+  // Caminos C(n, k)
+  const nCam = entero(4, 7);
+  const kCam = entero(1, nCam - 1);
+  const caminos = combinacion(nCam, kCam);
+
+  // n = 2 con p múltiplo de 10: porcentajes enteros
+  const p2 = azar([10, 20, 30, 40, 60, 70, 80, 90]);
+  const q2 = 100 - p2;
+  const d = (pct: number) => String(pct / 100).replace('.', ',');
+  const caso2 = azar([
+    { pide: 'exactamente una', resp: (2 * p2 * q2) / 100, metodo: 'Hay 2 caminos (acierta la 1.ª o la 2.ª); cada uno vale p · (1 − p).' },
+    { pide: 'al menos una', resp: 100 - (q2 * q2) / 100, metodo: '«Al menos una» = 1 − P(ninguna) = 1 − (1 − p)².' },
+    { pide: 'las dos', resp: (p2 * p2) / 100, metodo: 'Las dos a la vez: p · p.' },
+  ]);
+  const expl2 =
+    caso2.pide === 'exactamente una'
+      ? `C(2, 1) · ${d(p2)} · ${d(q2)} = 2 · ${d((p2 * q2) / 100)} = ${d(caso2.resp)} = ${caso2.resp}%.`
+      : caso2.pide === 'al menos una'
+        ? `1 − ${d(q2)}² = 1 − ${d((q2 * q2) / 100)} = ${d(caso2.resp)} = ${caso2.resp}%.`
+        : `${d(p2)}² = ${d(caso2.resp)} = ${caso2.resp}%.`;
+
+  // Moneda: exactamente k caras en n lanzamientos (fracción sobre 2ⁿ)
+  const nMon = entero(3, 4);
+  const kMon = entero(1, nMon - 1);
+  const total = 2 ** nMon;
+  const cMon = combinacion(nMon, kMon);
+  const correctaMon = `${cMon}/${total}`;
+  const malasMon = [`1/${total}`, `${kMon}/${nMon}`, `${cMon}/${nMon * 2}`, `${cMon + 1}/${total}`].filter((x) => x !== correctaMon);
+  const opcionesMon = barajar([correctaMon, ...[...new Set(malasMon)].slice(0, 3)]);
+
+  const ctx2 = azar([
+    { frase: `Una tiradora acierta el ${p2}% de sus tiros`, intento: 'tiros', sujeto: 'acierte' },
+    { frase: `Un arquero ataja el ${p2}% de los penales`, intento: 'penales', sujeto: 'ataje' },
+    { frase: `Un semáforo está en verde el ${p2}% de las veces que llegas a él`, intento: 'días', sujeto: 'lo encuentres en verde' },
+  ]);
+  const fmtDec = (x: number) => String(x).replace('.', ',');
+
+  // ¿Es binomial?
+  const opcionesBin = ['Sí, es binomial', 'No: p no es constante', 'No: n no es fijo', 'No: hay más de 2 resultados'];
+  const sit = azar([
+    { texto: `Se lanza un dado ${entero(3, 8)} veces y se cuenta cuántas veces sale 6.`, correcta: 0 },
+    { texto: `Se responden al azar ${entero(4, 10)} preguntas de 4 alternativas y se cuentan los aciertos.`, correcta: 0 },
+    { texto: `Se sacan 3 bolitas de una urna con ${entero(3, 6)} rojas y ${entero(3, 6)} azules, sin devolverlas, y se cuentan las rojas.`, correcta: 1 },
+    { texto: 'Se elige al azar a 4 personas de un curso de 10, sin repetir, y se cuentan las mujeres.', correcta: 1 },
+    { texto: 'Se lanza una moneda hasta que salga cara y se cuentan los lanzamientos.', correcta: 2 },
+    { texto: 'Un jugador patea penales hasta fallar uno y se cuentan los goles.', correcta: 2 },
+    { texto: `Se lanza un dado ${entero(3, 6)} veces y se anota qué número sale cada vez.`, correcta: 3 },
+  ]);
+
+  return [
+    {
+      id: `bin-media-${nMedia}-${pMedia}-${ctxMedia.que.length}`,
+      tipo: 'numero',
+      etiqueta: 'Media',
+      pregunta: `${ctxMedia.texto} Escribe solo el número.`,
+      respuesta: (nMedia * pMedia) / 100,
+      metodo: 'μ = n · p: total de intentos por la probabilidad de éxito (en decimal).',
+      explicacion: `${nMedia} · ${fmtDec(pMedia / 100)} = ${(nMedia * pMedia) / 100} ${ctxMedia.que}.`,
+    },
+    {
+      id: `bin-caminos-${nCam}-${kCam}`,
+      tipo: 'numero',
+      etiqueta: 'Caminos',
+      pregunta: `En un test de ${nCam} preguntas, ¿de cuántas formas distintas se pueden acertar exactamente ${kCam}? Escribe solo el número.`,
+      respuesta: caminos,
+      metodo: `Elige cuáles ${kCam} de las ${nCam} preguntas aciertas, sin orden: C(${nCam}, ${kCam}).`,
+      explicacion: `C(${nCam}, ${kCam}) = ${factores(nCam, kCam)} ÷ ${kCam}! = ${caminos}.`,
+    },
+    {
+      id: `bin-dos-${p2}-${caso2.pide.length}-${ctx2.intento.length}`,
+      tipo: 'numero',
+      etiqueta: 'n = 2',
+      pregunta: `${ctx2.frase}, y cada intento es independiente. En 2 ${ctx2.intento}, ¿cuál es la probabilidad, en porcentaje, de que ${ctx2.sujeto} ${caso2.pide === 'las dos' ? 'las dos veces' : caso2.pide === 'al menos una' ? 'al menos una vez' : 'exactamente una vez'}? Escribe solo el número.`,
+      respuesta: caso2.resp,
+      metodo: caso2.metodo,
+      explicacion: expl2,
+    },
+    {
+      id: `bin-moneda-${nMon}-${kMon}`,
+      tipo: 'alternativas',
+      etiqueta: 'Exactamente k',
+      pregunta: `Se lanza una moneda ${nMon} veces. ¿Cuál es la probabilidad de obtener exactamente ${kMon} ${kMon === 1 ? 'cara' : 'caras'}?`,
+      opciones: opcionesMon,
+      correcta: correctaMon,
+      metodo: `Cada resultado (por ejemplo, ${'C'.repeat(kMon)}${'S'.repeat(nMon - kMon)}) vale (1/2)^${nMon} = 1/${total}. Cuenta cuántos caminos tienen ${kMon} ${kMon === 1 ? 'cara' : 'caras'}: C(${nMon}, ${kMon}).`,
+      explicacion: `C(${nMon}, ${kMon}) = ${cMon} caminos, cada uno de 1/${total}: ${cMon}/${total}.`,
+    },
+    {
+      id: `bin-es-${sit.texto.length}-${sit.correcta}`,
+      tipo: 'alternativas',
+      etiqueta: '¿Es binomial?',
+      pregunta: `¿Se puede usar el modelo binomial? ${sit.texto}`,
+      opciones: opcionesBin,
+      correcta: opcionesBin[sit.correcta]!,
+      metodo: 'Revisa las 4 condiciones: n fijo, dos resultados, p constante e intentos independientes.',
+      explicacion: [
+        'Se cumplen las 4 condiciones: es binomial.',
+        'Sin devolver, la probabilidad cambia de un intento a otro: no es binomial.',
+        'No se sabe de antemano cuántos intentos habrá: no es binomial.',
+        'Cada intento tiene más de dos resultados: no es binomial.',
+      ][sit.correcta]!,
+    },
+  ];
+}
+
 function generarConceptosProbabilidad(): EjercicioExtra[] {
   const nMonedas = azar([2, 3]);
   const totalMonedas = 2 ** nMonedas;
@@ -4308,6 +5205,13 @@ export function tienePracticaExtra(leccionId: number): boolean {
     leccionId === 39 ||
     leccionId === 30 ||
     leccionId === 55 ||
+    leccionId === 31 ||
+    leccionId === 32 ||
+    leccionId === 34 ||
+    leccionId === 35 ||
+    leccionId === 33 ||
+    leccionId === 56 ||
+    leccionId === 42 ||
     leccionId === 29 ||
     leccionId === 40 ||
     leccionId === 49 ||
@@ -4354,6 +5258,13 @@ export function generarTandaPractica(leccionId: number): EjercicioExtra[] {
   if (leccionId === 39) return generarNotacionCientifica();
   if (leccionId === 30) return generarProbabilidadSimple();
   if (leccionId === 55) return generarReglasProbabilidad();
+  if (leccionId === 31) return generarProbabilidadCondicional();
+  if (leccionId === 32) return generarPermutacionCombinatoria();
+  if (leccionId === 34) return generarMedidasDispersion();
+  if (leccionId === 35) return generarDistribucionBinomial();
+  if (leccionId === 33) return generarEstadisticaDescriptiva();
+  if (leccionId === 56) return generarTablasGraficos();
+  if (leccionId === 42) return generarMedidasPosicion();
   if (leccionId === 29) return generarConceptosProbabilidad();
   if (leccionId === 40) return generarProporcionalidad();
   if (leccionId === 49) return generarOperatoria();

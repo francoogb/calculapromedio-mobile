@@ -1,6 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { EscenaEncuestaIntro, GraficoProbabilidadCondicional } from '@/components/actividad/escena-probabilidad-condicional';
+import { EscenaCargosIntro, GraficoPermutacionCombinatoria } from '@/components/actividad/escena-permutacion-combinatoria';
+import { EscenaLanzamientoIntro, GraficoMedidasDispersion } from '@/components/actividad/escena-medidas-dispersion';
+import { EscenaPenalesIntro, GraficoDistribucionBinomial } from '@/components/actividad/escena-distribucion-binomial';
+import { EscenaNotasIntro, GraficoEstadisticaDescriptiva } from '@/components/actividad/escena-estadistica-descriptiva';
+import { EscenaHorasIntro, GraficoTablasGraficos } from '@/components/actividad/escena-tablas-graficos';
+import { EscenaViajeIntro, GraficoMedidasPosicion } from '@/components/actividad/escena-medidas-posicion';
 import { EscenaBolsasIntro, GraficoProbabilidadSimple } from '@/components/actividad/escena-probabilidad-simple';
-import { EscenaChiclesIntro, GraficoReglasProbabilidad } from '@/components/actividad/escena-reglas-probabilidad';
+import { EscenaDadoIntro, GraficoReglasProbabilidad } from '@/components/actividad/escena-reglas-probabilidad';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -675,8 +682,22 @@ export function ActividadCompletarPaso({
                   <EscenaNotacionIntro onMeta={completarIntro} />
                 ) : actividad.intro.tipo === 'simple-bolsas' ? (
                   <EscenaBolsasIntro onMeta={completarIntro} />
-                ) : actividad.intro.tipo === 'reglas-chicles' ? (
-                  <EscenaChiclesIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'reglas-dado' ? (
+                  <EscenaDadoIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'condicional-encuesta' ? (
+                  <EscenaEncuestaIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'binomial-penales' ? (
+                  <EscenaPenalesIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'dispersion-lanzamiento' ? (
+                  <EscenaLanzamientoIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'combinatoria-cargos' ? (
+                  <EscenaCargosIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'estadistica-notas' ? (
+                  <EscenaNotasIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'tablas-horas' ? (
+                  <EscenaHorasIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'posicion-viaje' ? (
+                  <EscenaViajeIntro onMeta={completarIntro} />
                 ) : actividad.intro.tipo === 'probabilidad' ? (
                   <EscenaProbabilidadIntro onMeta={completarIntro} />
                 ) : (
@@ -733,6 +754,20 @@ export function ActividadCompletarPaso({
                     <GraficoProbabilidadSimple />
                   ) : actividad.grafico === 'reglas-probabilidad' ? (
                     <GraficoReglasProbabilidad />
+                  ) : actividad.grafico === 'probabilidad-condicional' ? (
+                    <GraficoProbabilidadCondicional />
+                  ) : actividad.grafico === 'distribucion-binomial' ? (
+                    <GraficoDistribucionBinomial />
+                  ) : actividad.grafico === 'medidas-dispersion' ? (
+                    <GraficoMedidasDispersion />
+                  ) : actividad.grafico === 'permutacion-combinatoria' ? (
+                    <GraficoPermutacionCombinatoria />
+                  ) : actividad.grafico === 'estadistica-descriptiva' ? (
+                    <GraficoEstadisticaDescriptiva />
+                  ) : actividad.grafico === 'tablas-graficos' ? (
+                    <GraficoTablasGraficos />
+                  ) : actividad.grafico === 'medidas-posicion' ? (
+                    <GraficoMedidasPosicion />
                   ) : actividad.grafico === 'algebra-reglas' ? (
                     <GraficoAlgebraAnimado />
                   ) : actividad.grafico === 'ecuaciones-reglas' ? (

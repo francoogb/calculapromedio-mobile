@@ -355,10 +355,46 @@ export type EscenaPasoId =
   | 'simple-dados-suma'
   | 'simple-fichas-o'
   | 'simple-sin-seis'
-  | 'reglas-o-y'
+  | 'reglas-dado-o'
+  | 'reglas-mapa'
   | 'reglas-naipe'
-  | 'reglas-arbol-con'
+  | 'reglas-moneda-dado'
   | 'reglas-arbol-sin'
+  | 'cond-dado-par'
+  | 'cond-tabla'
+  | 'cond-quien'
+  | 'cond-arbol'
+  | 'cond-independencia'
+  | 'estad-media'
+  | 'estad-mediana'
+  | 'estad-moda'
+  | 'estad-extremo'
+  | 'estad-cual'
+  | 'tabla-contar'
+  | 'tabla-fr'
+  | 'tabla-promedio'
+  | 'tabla-graficos'
+  | 'tabla-cual'
+  | 'pos-impar'
+  | 'pos-par'
+  | 'pos-cajon'
+  | 'pos-leer'
+  | 'pos-atipico'
+  | 'comb-menu'
+  | 'comb-foto'
+  | 'comb-comite'
+  | 'comb-orden'
+  | 'comb-juntos'
+  | 'disp-rango'
+  | 'disp-flechas'
+  | 'disp-cuadrados'
+  | 'disp-parejo'
+  | 'disp-transformar'
+  | 'bin-frase'
+  | 'bin-fichas'
+  | 'bin-atajada'
+  | 'bin-formula'
+  | 'bin-almenos'
   | 'prob-arbol-monedas'
   | 'prob-tombola'
   | 'prob-probabilimetro'
@@ -546,7 +582,14 @@ export type IntroActividad =
   | { tipo: 'conclusion-alg-fila'; texto: string; conclusion: string }
   | { tipo: 'notacion'; texto: string; conclusion: string }
   | { tipo: 'simple-bolsas'; texto: string; conclusion: string }
-  | { tipo: 'reglas-chicles'; texto: string; conclusion: string }
+  | { tipo: 'reglas-dado'; texto: string; conclusion: string }
+  | { tipo: 'condicional-encuesta'; texto: string; conclusion: string }
+  | { tipo: 'estadistica-notas'; texto: string; conclusion: string }
+  | { tipo: 'tablas-horas'; texto: string; conclusion: string }
+  | { tipo: 'posicion-viaje'; texto: string; conclusion: string }
+  | { tipo: 'combinatoria-cargos'; texto: string; conclusion: string }
+  | { tipo: 'dispersion-lanzamiento'; texto: string; conclusion: string }
+  | { tipo: 'binomial-penales'; texto: string; conclusion: string }
   | { tipo: 'probabilidad'; texto: string; conclusion: string }
   | IntroCiclos
   | IntroParabola
@@ -609,6 +652,13 @@ export type ActividadCompletarPaso = {
     | 'probabilidad-reglas'
     | 'probabilidad-simple-reglas'
     | 'reglas-probabilidad'
+    | 'probabilidad-condicional'
+    | 'estadistica-descriptiva'
+    | 'tablas-graficos'
+    | 'medidas-posicion'
+    | 'permutacion-combinatoria'
+    | 'medidas-dispersion'
+    | 'distribucion-binomial'
     | 'reales-capas'
     | 'logaritmos-rueda'
     | 'cuadratica-partes'
@@ -2446,22 +2496,22 @@ export const LECTURAS_BREVES: Record<number, LecturaBreve> = {
       {
         icono: 'layers-outline',
         color: '#a78bfa',
-        titulo: '«O»: suma y resta lo común',
-        texto: 'En un naipe de 12, «corazón o figura»: J♥ y Q♥ están en los dos grupos y se restan una vez. Si no comparten nada (excluyentes), solo se suma.',
-        fichas: ['4/12 + 6/12 − 2/12 = 8/12'],
+        titulo: '«O»: ¿pueden pasar juntos?',
+        texto: 'Si no (dado: 1 o 6), solo se suma. Si sí (naipe de 12: corazón o figura), J♥ y Q♥ están en los dos grupos y se restan una vez.',
+        fichas: ['1/6 + 1/6 = 2/6', '4/12 + 6/12 − 2/12 = 8/12'],
       },
       {
         icono: 'grid-outline',
         color: '#fb7185',
-        titulo: '«Y»: multiplica por el camino',
-        texto: 'En un árbol, cada rama lleva su probabilidad y un camino se multiplica. Con reposición, las ramas se repiten.',
-        fichas: ['3/5 × 3/5 = 9/25'],
+        titulo: '«Y»: si no se afectan, multiplica',
+        texto: 'Moneda y dado: «sello y menor que 3» son 2 de las 12 parejas, lo mismo que 1/2 × 2/6. En un árbol, cada camino multiplica sus ramas; con reposición, las ramas se repiten.',
+        fichas: ['1/2 × 2/6 = 2/12', '3/5 × 3/5 = 9/25'],
       },
       {
         icono: 'repeat-outline',
         color: '#4ade80',
-        titulo: 'Sin reposición y varios caminos',
-        texto: 'Si lo que sacas no vuelve, las ramas del 2.º nivel cambian. Si sirven varios caminos (uno de cada color), se suman.',
+        titulo: '«Y»: si lo 1.º cambia lo 2.º',
+        texto: 'Si lo que sacas no vuelve, multiplica con lo que queda: las ramas del 2.º nivel cambian. Si sirven varios caminos (uno de cada color), se suman.',
         fichas: ['3/5 × 2/4 = 3/10', '3/10 + 3/10 = 3/5'],
       },
     ],
@@ -2496,6 +2546,216 @@ export const LECTURAS_BREVES: Record<number, LecturaBreve> = {
       },
     ],
     ojoPaes: 'En «A o B», si un resultado cumple los dos eventos, se cuenta una sola vez.',
+  },
+  31: {
+    titulo: 'Probabilidad Condicional',
+    notacion: 'P(A | B) = P(A ∩ B) / P(B)',
+    ilustracion: 'probabilidad',
+    resumen: 'Cuando ya sabes algo del resultado, el total se achica: solo cuentan los casos que cumplen lo que sabes.',
+    puntos: [
+      {
+        icono: 'grid-outline',
+        color: '#a78bfa',
+        titulo: 'En una tabla: la fila de la condición',
+        texto: 'De 16 mujeres del curso, 12 prefieren playa. Lo que ya sabes («es mujer») da el total; lo que preguntas, los favorables:',
+        fichas: ['P(playa | mujer) = 12/16', 'no 12/30'],
+      },
+      {
+        icono: 'repeat-outline',
+        color: '#fbbf24',
+        titulo: 'El orden importa',
+        texto: 'Los mismos 12 casos con otro total dan otra probabilidad. La condición va después de «|», «dado que» o «de los que»:',
+        fichas: ['P(playa | mujer) = 12/16', 'P(mujer | playa) = 12/18'],
+      },
+      {
+        icono: 'layers-outline',
+        color: '#4ade80',
+        titulo: 'Fórmula e independencia',
+        texto: 'En un árbol, cada rama del 2.º nivel es una condicional. Si saber A no cambia a B, son independientes:',
+        fichas: ['P(B | A) = P(A y B) ÷ P(A)', 'Independientes: P(B | A) = P(B)'],
+      },
+    ],
+    ojoPaes: 'Antes de dividir, subraya lo que ya sabes. El error más común es dividir por todos o invertir la condición.',
+  },
+  32: {
+    titulo: 'Permutación y Combinatoria',
+    notacion: 'n! = n · (n − 1) · … · 2 · 1',
+    ilustracion: 'probabilidad',
+    resumen: 'Contar sin hacer la lista completa. Antes de calcular, una sola pregunta: ¿importa el orden?',
+    puntos: [
+      {
+        icono: 'layers-outline',
+        color: '#22d3ee',
+        titulo: 'Principio multiplicativo',
+        texto: 'Si eliges una cosa «y» otra, multiplicas las opciones de cada una. 3 entradas, 4 fondos y 2 postres:',
+        fichas: ['3 · 4 · 2 = 24 menús'],
+      },
+      {
+        icono: 'repeat-outline',
+        color: '#fbbf24',
+        titulo: 'Permutación: el orden importa',
+        texto: 'Cargos, podios, claves y filas. Cada lugar tiene una opción menos que el anterior:',
+        fichas: ['Foto de 4: 4! = 24', 'Podio de 8: 8 · 7 · 6 = 336'],
+      },
+      {
+        icono: 'grid-outline',
+        color: '#a78bfa',
+        titulo: 'Combinación: el orden no importa',
+        texto: 'Grupos, comités y manos de cartas. Cuenta con orden y divide por las formas de ordenar a los elegidos:',
+        fichas: ['Comité de 3 de 6: 6 · 5 · 4 ÷ 3! = 20'],
+      },
+    ],
+    ojoPaes: 'Para saber si importa el orden, cambia a dos de lugar: si el resultado es otro, importa.',
+  },
+  34: {
+    titulo: 'Medidas de Dispersión',
+    notacion: 'σ = √[ Σ(x − x̄)² / n ]',
+    ilustracion: 'probabilidad',
+    resumen: 'Dos grupos pueden tener el mismo promedio y ser muy distintos. La dispersión mide cuánto se alejan los datos de la media.',
+    puntos: [
+      {
+        icono: 'layers-outline',
+        color: '#fbbf24',
+        titulo: 'Rango',
+        texto: 'Máximo menos mínimo. Es rápido, pero un solo dato atípico lo infla:',
+        fichas: ['8, 11, 14, 17, 20 → 12', 'con un 38 → 30'],
+      },
+      {
+        icono: 'grid-outline',
+        color: '#a78bfa',
+        titulo: 'Varianza y desviación estándar',
+        texto: 'Resta la media a cada dato, eleva al cuadrado y promedia: eso es σ². Su raíz es σ, en las unidades de los datos:',
+        fichas: ['Σ(x − x̄)² = 32, n = 8', 'σ² = 4 → σ = 2'],
+      },
+      {
+        icono: 'repeat-outline',
+        color: '#4ade80',
+        titulo: 'Cómo se lee σ',
+        texto: 'Menor σ, grupo más homogéneo. Sumar lo mismo a todos no cambia σ; multiplicar por k la multiplica por k:',
+        fichas: ['+3 a todos: σ igual', '×2 a todos: σ × 2, σ² × 4'],
+      },
+    ],
+    ojoPaes: 'La varianza no es la desviación estándar: σ² = 9 significa σ = 3.',
+  },
+  35: {
+    titulo: 'Distribución Binomial',
+    notacion: 'P(X = k) = C(n, k) · pᵏ · (1 − p)ⁿ⁻ᵏ',
+    ilustracion: 'probabilidad',
+    resumen: 'Repites n veces el mismo intento, con éxito o fracaso, y cuentas los éxitos. La binomial dice qué tan probable es cada cantidad.',
+    puntos: [
+      {
+        icono: 'layers-outline',
+        color: '#4ade80',
+        titulo: 'Cuándo se usa',
+        texto: 'Las 4 condiciones: n intentos fijos, dos resultados, p constante e intentos independientes. Sacar sin devolver no sirve:',
+        fichas: ['Penales: n = 3, p = 0,8'],
+      },
+      {
+        icono: 'grid-outline',
+        color: '#a78bfa',
+        titulo: 'Caminos × probabilidad de uno',
+        texto: 'C(n, k) cuenta los caminos con k éxitos; cada camino vale pᵏ · (1 − p)ⁿ⁻ᵏ:',
+        fichas: ['C(3, 2) = 3', '3 · 0,8² · 0,2 = 0,384'],
+      },
+      {
+        icono: 'repeat-outline',
+        color: '#fbbf24',
+        titulo: 'Media y «al menos 1»',
+        texto: 'En promedio hay μ = n · p éxitos. Para «al menos 1», resta de 1 el caso «ninguno»:',
+        fichas: ['μ = 3 · 0,8 = 2,4', '1 − 0,2³'],
+      },
+    ],
+    ojoPaes: 'No olvides C(n, k): sin él calculas un solo camino.',
+  },
+  33: {
+    titulo: 'Estadística Descriptiva',
+    notacion: 'x̄ = (x₁ + x₂ + … + xₙ) / n',
+    ilustracion: 'probabilidad',
+    resumen: 'Tres números resumen una lista de datos: la media, la mediana y la moda. Cada una sirve para algo distinto.',
+    puntos: [
+      {
+        icono: 'layers-outline',
+        color: '#fbbf24',
+        titulo: 'Media: repartir en partes iguales',
+        texto: 'Suma todos los datos y divide por la cantidad. Para la nota que falta: promedio × cantidad = suma total.',
+        fichas: ['(3 + 7 + 4 + 6 + 5) ÷ 5 = 5', '5,5 × 4 = 22'],
+      },
+      {
+        icono: 'grid-outline',
+        color: '#a78bfa',
+        titulo: 'Mediana: la del centro',
+        texto: 'Primero ordena. Con cantidad impar es el dato del centro; con cantidad par, el promedio de los dos del centro:',
+        fichas: ['2, 3, 4, 5, 5, 6, 7 → 5', '3, 4, 4, 6, 6, 7 → (4 + 6) ÷ 2'],
+      },
+      {
+        icono: 'repeat-outline',
+        color: '#4ade80',
+        titulo: 'Moda y datos extremos',
+        texto: 'La moda es el dato que más se repite (puede haber varias o ninguna). Un dato extremo mueve la media, pero casi no la mediana:',
+        fichas: ['38, 38, 40, 40 → 38 y 40', 'Sueldos: media 1.000, mediana 500'],
+      },
+    ],
+    ojoPaes: 'Antes de buscar la mediana, ordena los datos. Y en la media, divide por la cantidad total de datos, incluido el nuevo.',
+  },
+  56: {
+    titulo: 'Tablas y Gráficos Estadísticos',
+    notacion: 'fr = f / n    x̄ = Σ(x · f) / n',
+    ilustracion: 'probabilidad',
+    resumen: 'Una tabla de frecuencias ordena una lista de datos: cuántas veces aparece cada uno, qué parte del total es y cuántos van acumulados.',
+    puntos: [
+      {
+        icono: 'grid-outline',
+        color: '#a78bfa',
+        titulo: 'f, fr y F',
+        texto: 'f cuenta cuántas veces aparece cada dato (suman n). fr = f ÷ n (suman 100%). F suma las f hacia abajo y responde «k o menos»:',
+        fichas: ['fr = 7 ÷ 20 = 35%', 'F = 1 + 3 + 7 = 11'],
+      },
+      {
+        icono: 'layers-outline',
+        color: '#fbbf24',
+        titulo: 'Promedio desde la tabla',
+        texto: 'Multiplica cada dato por su f, suma y divide por n. Dividir por la cantidad de filas es el error más común:',
+        fichas: ['48 ÷ 20 = 2,4 ✓', '(0+1+2+3+4) ÷ 5 ✗'],
+      },
+      {
+        icono: 'sparkles-outline',
+        color: '#4ade80',
+        titulo: 'Qué gráfico usar',
+        texto: 'Barras para comparar categorías, circular para partes de un total y línea para algo que cambia en el tiempo:',
+        fichas: ['Votos → barras', 'Presupuesto → circular', 'Meses → línea'],
+      },
+    ],
+    ojoPaes: 'Antes de responder con un gráfico, lee el título de los ejes y si muestra cantidades (f) o porcentajes (fr).',
+  },
+  42: {
+    titulo: 'Medidas de Posición',
+    notacion: 'RIC = Q3 − Q1',
+    ilustracion: 'probabilidad',
+    resumen: 'Las medidas de posición ordenan los datos y los cortan en partes iguales para saber dónde queda cada valor: abajo, al centro o arriba.',
+    puntos: [
+      {
+        icono: 'grid-outline',
+        color: '#a78bfa',
+        titulo: 'Cuartiles',
+        texto: 'Ordena. Q2 es el centro (la mediana). Q1 y Q3 son el centro de la mitad de abajo y de la de arriba. Con n par, promedia los dos centrales:',
+        fichas: ['5, 8, 10, 12, 15, 18, … → Q2 = 18', '4, 6, 10, 12 → Q1 = 8'],
+      },
+      {
+        icono: 'layers-outline',
+        color: '#fbbf24',
+        titulo: 'Diagrama de cajón',
+        texto: 'Resume 5 números: mínimo, Q1, Q2, Q3 y máximo. Cada tramo guarda el 25% de los datos; el cajón (RIC) es el 50% central:',
+        fichas: ['RIC = 26 − 10 = 16', 'P25 = Q1 · P50 = Q2 · P75 = Q3'],
+      },
+      {
+        icono: 'sparkles-outline',
+        color: '#4ade80',
+        titulo: 'Datos atípicos',
+        texto: 'Un dato es atípico si queda fuera de los límites:',
+        fichas: ['Q3 + 1,5 · RIC = 26 + 24 = 50', 'Q1 − 1,5 · RIC'],
+      },
+    ],
+    ojoPaes: 'Q1 no es el primer dato ni el mínimo: es la mediana de la mitad de abajo. Y antes de cualquier cuartil, ordena.',
   },
   29: {
     notacion: 'P(A) = |A| / |Ω|   (0 ≤ P ≤ 1)',
@@ -5393,53 +5653,63 @@ const REGLAS_PROBABILIDAD: ActividadCompletarPaso = {
   tipo: 'completar-paso',
   titulo: 'Reglas de Probabilidad',
   intro: {
-    tipo: 'reglas-chicles',
-    texto: 'Una máquina tiene 3 chicles rojos y 2 azules. Saca uno y decide qué haces con él antes del segundo.',
+    tipo: 'reglas-dado',
+    texto: 'Lanzas un dado y hay dos apuestas: «par o mayor que 4» y «par y mayor que 4». Antes de calcular, predice cuál gana más seguido.',
     conclusion:
-      'Si devuelves el chicle, el segundo tiene las mismas opciones que el primero: 3/5 (eventos independientes). Si te lo comes, la máquina cambia y queda 2/4 (eventos dependientes). Un árbol de probabilidad muestra las dos situaciones.',
+      '«O» basta con cumplir una condición: gana con 4 caras. «Y» exige las dos: gana solo con el 6. Cada palabra tiene su regla, y cada regla tiene dos casos. Los vas a ordenar en un mapa de 4 casillas.',
   },
-  contexto: 'La palabra clave manda: «o» suma (restando lo común) y «y» multiplica, siguiendo los caminos de un árbol.',
-  pizarra: ['«o»: P(A) + P(B) − P(A y B)', '«y»: multiplica las ramas del camino', 'Varios caminos: se suman'],
+  contexto: 'Dos preguntas deciden la regla: ¿dice «o» o «y»? Y después: ¿pueden pasar juntos? o ¿lo primero cambia lo segundo?',
+  pizarra: ['«o», no juntos: P(A) + P(B)', '«o», sí juntos: P(A) + P(B) − P(A y B)', '«y»: multiplica (con lo que queda, si cambia)'],
   pasos: [
     {
       tipo: 'escena',
-      escena: 'reglas-o-y',
-      insignia: 'Paso 1 · ¿Sumo o multiplico?',
+      escena: 'reglas-dado-o',
+      insignia: 'Paso 1 · «o» que no pasan juntos',
       sinPizarra: true,
-      pregunta: 'Antes de calcular, lee la palabra clave. Desliza cada tarjeta a «o» (sumo) o a «y» (multiplico).',
-      etiquetaBoton: 'Clasifica las tarjetas',
-      metodo: '«O» significa que basta con uno de los dos: se suma. «Y», «ambas» o «las dos veces» significa que pasan los dos: se multiplica.',
-      explicacion: 'As o corazón y fútbol o básquetbol son «o». Dos veces 6 y ambas caras son «y».',
+      pregunta: 'Ganas si el dado sale 1 o 6. Toca las caras con que ganas.',
+      etiquetaBoton: 'Toca las caras',
+      metodo: 'Ninguna cara es 1 y 6 a la vez: no pueden pasar juntos. Basta con sumar.',
+      explicacion: 'P(1 o 6) = 1/6 + 1/6 = 2/6. Cuando los eventos no pueden pasar juntos (excluyentes), no hay nada repetido que restar.',
     },
     {
       tipo: 'escena',
       escena: 'reglas-naipe',
-      insignia: 'Paso 2 · La regla «o»',
+      insignia: 'Paso 2 · «o» que sí pasan juntos',
       sinPizarra: true,
-      pregunta: 'Sacas una carta al azar de este naipe de 12. Marca las que son corazón o figura y completa la regla aditiva.',
-      etiquetaBoton: 'Marca las cartas',
-      metodo: 'Cuenta los corazones, cuenta las figuras y resta una vez las cartas que son las dos cosas.',
-      explicacion: 'P(corazón o figura) = 4/12 + 6/12 − 2/12 = 8/12 = 2/3. J♥ y Q♥ están en los dos grupos y se restan una vez. En un naipe inglés completo sería 13/52 + 12/52 − 3/52 = 22/52.',
+      pregunta: 'Naipe de 12 cartas: ganas si sale corazón o figura. Pinta los corazones, después las figuras, y cuenta con cuántas cartas ganas.',
+      etiquetaBoton: 'Pinta las cartas',
+      metodo: 'Una carta que es corazón y figura a la vez queda pintada dos veces, pero es una sola carta.',
+      explicacion: 'P(corazón o figura) = 4/12 + 6/12 − 2/12 = 8/12 = 2/3. J♥ y Q♥ se suman dos veces y se restan una. En un naipe inglés completo: 13/52 + 12/52 − 3/52 = 22/52.',
     },
     {
       tipo: 'escena',
-      escena: 'reglas-arbol-con',
-      insignia: 'Paso 3 · Árbol con reposición',
+      escena: 'reglas-moneda-dado',
+      insignia: 'Paso 3 · «y» que no se afectan',
       sinPizarra: true,
-      pregunta: 'La máquina tiene 3 chicles rojos y 2 azules. Sacas uno, lo devuelves y sacas otro. Completa las ramas del árbol.',
-      etiquetaBoton: 'Completa el árbol',
-      metodo: 'Cada rama lleva la probabilidad de ese chicle en ese momento. Como devuelves el primero, la máquina vuelve a estar igual.',
-      explicacion: 'Con reposición, el 2.º nivel repite las ramas del 1.º. P(rojo y rojo) = 3/5 × 3/5 = 9/25: en un camino, las ramas se multiplican.',
+      pregunta: 'Lanzas una moneda y un dado. Marca en la tabla los resultados de «sello y menor que 3», y después busca la cuenta que da lo mismo.',
+      etiquetaBoton: 'Marca la tabla',
+      metodo: 'La moneda no cambia al dado. Cada casilla junta un lado de la moneda con un número del dado; tienen que cumplirse las dos cosas.',
+      explicacion: 'Sirven S1 y S2: 2 de 12. Con la regla: 1/2 × 2/6 = 2/12. Multiplicar es contar las parejas sin dibujar la tabla.',
     },
     {
       tipo: 'escena',
       escena: 'reglas-arbol-sin',
-      insignia: 'Paso 4 · Árbol sin reposición',
+      insignia: 'Paso 4 · «y» cuando lo 1.º cambia lo 2.º',
       sinPizarra: true,
-      pregunta: 'Ahora te comes el primer chicle antes de sacar el segundo. Completa las ramas que cambian.',
+      pregunta: 'Una urna tiene 3 bolitas rojas y 2 azules. Sacas una, no la devuelves, y sacas otra. Completa las ramas del 2.º nivel mirando lo que queda en la urna.',
       etiquetaBoton: 'Completa el árbol',
-      metodo: 'Después de sacar el primero quedan 4 chicles. Cuenta cuántos rojos y azules quedan según lo que salió.',
-      explicacion: 'P(rojo y rojo) = 3/5 × 2/4 = 3/10. Uno de cada color son dos caminos: 3/5 × 2/4 + 2/5 × 3/4 = 3/10 + 3/10 = 3/5.',
+      metodo: 'Al tocar una rama, la urna muestra lo que queda: 4 bolitas, con una roja o una azul menos según lo que salió.',
+      explicacion: 'P(rojo y rojo) = 3/5 × 2/4 = 3/10. Si la devolvieras sería 3/5 × 3/5 = 9/25: lo que pasa con la primera cambia la segunda.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'reglas-mapa',
+      insignia: 'Paso 5 · El mapa completo',
+      sinPizarra: true,
+      pregunta: 'Así se ven en la PAES. Lleva cada enunciado a su casilla del mapa.',
+      etiquetaBoton: 'Ordena los enunciados',
+      metodo: 'Primero: ¿dice «o» o «y»? Después, para «o»: ¿pueden pasar juntos? Para «y»: ¿lo primero cambia lo segundo?',
+      explicacion: 'Dado 2 o 5: sumar. As o corazón y fútbol o básquetbol: sumar y restar lo común. Dos caras: multiplicar. Dos rojas sin devolver: multiplicar con lo que queda.',
     },
     {
       tipo: 'paso-a-paso',
@@ -5483,23 +5753,22 @@ const REGLAS_PROBABILIDAD: ActividadCompletarPaso = {
           resumenOk: 'P(verde y verde) = 12/90 = 2/15',
         },
       ],
-      metodo: '«Y» sin reposición: multiplica la primera fracción por la segunda, contando lo que queda después de sacar la primera.',
+      metodo: 'Casilla «y», lo 1.º cambia lo 2.º: multiplica la primera fracción por la segunda, contando lo que queda después de sacar la primera.',
       explicacion: '4/10 × 3/9 = 12/90 = 2/15. Ahora hazlo tú.',
     },
     {
       tipo: 'numero',
       sinPizarra: true,
-      insignia: 'Tu turno · Moneda y dado',
-      pregunta: 'Lanzas una moneda y un dado. La probabilidad de obtener sello y un número menor que 3 se escribe como 1/n. ¿Cuánto vale n?',
-      respuesta: 6,
+      insignia: 'Tu turno · Dos lanzamientos',
+      pregunta: 'Lanzas un dado dos veces. La probabilidad de obtener 5 o 6 en ambos lanzamientos se escribe como 1/n. ¿Cuánto vale n?',
+      respuesta: 9,
       pistas: [
-        { valor: 12, texto: 'Menor que 3 no es solo un número: sirven el 1 y el 2, así que P = 2/6 = 1/3.' },
-        { valor: 3, texto: 'Esa es solo la parte del dado. Falta multiplicar por la probabilidad de sello.' },
-        { valor: 2, texto: 'Esa es solo la parte de la moneda. Falta multiplicar por la del dado.' },
+        { valor: 3, texto: 'Esa es solo un lanzamiento. «En ambos» es una «y»: multiplica por el segundo.' },
+        { valor: 36, texto: 'Contaste solo el 6. «5 o 6» son dos caras: en cada lanzamiento P = 2/6.' },
       ],
-      metodo: 'La moneda no afecta al dado: multiplica P(sello) por P(menor que 3).',
-      metodoExtra: 'P(sello) = 1/2 y P(menor que 3) = 2/6 = 1/3.',
-      explicacion: '1/2 × 1/3 = 1/6, así que n = 6.',
+      metodo: 'Dos casillas: «5 o 6» en cada lanzamiento (no pasan juntos: suma) y «en ambos» entre los lanzamientos (no se afectan: multiplica).',
+      metodoExtra: 'P(5 o 6) = 2/6 = 1/3 en cada lanzamiento.',
+      explicacion: '1/3 × 1/3 = 1/9, así que n = 9.',
     },
     {
       tipo: 'numero',
@@ -5518,6 +5787,21 @@ const REGLAS_PROBABILIDAD: ActividadCompletarPaso = {
     {
       tipo: 'numero',
       sinPizarra: true,
+      insignia: 'Tu turno · Uno de cada color',
+      pregunta: 'La bolsa del ejemplo tiene 4 bolitas verdes y 6 blancas. Sacas dos sin devolver. La probabilidad de sacar una de cada color es n/15. ¿Cuánto vale n?',
+      respuesta: 8,
+      pistas: [
+        { valor: 4, texto: 'Calculaste solo verde y luego blanca (24/90). También sirve blanca y luego verde: es otro camino del árbol.' },
+        { valor: 24, texto: '24/90 es un solo camino. Suma el otro camino y simplifica hasta que el denominador sea 15.' },
+        { valor: 48, texto: '48/90 está bien, pero simplifícalo hasta que el denominador sea 15.' },
+      ],
+      metodo: 'Hay dos caminos: verde-blanca y blanca-verde. Cada camino se multiplica («y») y los caminos se suman («o»).',
+      metodoExtra: '4/10 × 6/9 = 24/90 y 6/10 × 4/9 = 24/90.',
+      explicacion: '24/90 + 24/90 = 48/90 = 8/15, así que n = 8.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
       insignia: 'Desafío estilo PAES',
       pregunta: 'La probabilidad de lluvia es 30% hoy y 40% mañana, y una no influye en la otra. ¿Cuál es la probabilidad, en porcentaje, de que llueva los dos días? Escribe solo el número.',
       respuesta: 12,
@@ -5526,14 +5810,1122 @@ const REGLAS_PROBABILIDAD: ActividadCompletarPaso = {
         { valor: 58, texto: 'Esa es la probabilidad de que llueva hoy o mañana (30 + 40 − 12). La pregunta es «los dos días».' },
         { valor: 1200, texto: 'Multiplicaste 30 × 40. Pasa a decimales: 0,3 × 0,4.' },
       ],
-      metodo: '«Los dos días» es una «y» con eventos independientes: multiplica las probabilidades en decimal.',
+      metodo: '«Los dos días» es una «y», y un día no cambia al otro: multiplica las probabilidades en decimal.',
       metodoExtra: '0,3 × 0,4 = 0,12.',
       explicacion: '0,3 × 0,4 = 0,12 = 12%. Es menor que cada probabilidad por separado, como debe ser en una «y».',
     },
   ],
   grafico: 'reglas-probabilidad',
   cierre:
-    'Busca la palabra clave. «O» suma y resta lo común (si son excluyentes, no hay nada que restar). «Y» multiplica las ramas de un camino del árbol; sin reposición, las ramas del 2.º nivel cambian. Si sirven varios caminos, se suman.',
+    'Dos preguntas deciden la regla. ¿«O» o «y»? Para «o»: si no pueden pasar juntos se suma; si pueden, se suma y se resta lo común. Para «y»: se multiplica, y si lo primero cambia lo segundo, con lo que queda. Si sirven varios caminos del árbol, se suman.',
+};
+
+const PROBABILIDAD_CONDICIONAL: ActividadCompletarPaso = {
+  id: 'l31-probabilidad-condicional',
+  tipo: 'completar-paso',
+  titulo: 'Probabilidad Condicional',
+  intro: {
+    tipo: 'condicional-encuesta',
+    texto: 'El curso hizo una encuesta para el paseo de fin de año: playa o campo. Antes de contar, predice dónde es mayor la fracción que prefiere playa: en todo el curso o entre las mujeres.',
+    conclusion:
+      'Saber algo de la persona elegida cambia el total: de 30 estudiantes pasas a 16 mujeres. Eso es una probabilidad condicional, y se escribe P(playa | mujer).',
+  },
+  contexto: 'Encuesta del curso: 30 estudiantes eligen playa o campo. La pregunta clave en cada paso: ¿qué es lo que ya sabes?',
+  pizarra: ['P(A | B): «A, dado que B»', 'Total = solo los casos de B', 'P(A y B) = P(A) × P(B | A)'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'cond-dado-par',
+      insignia: 'Paso 1 · Lo que ya sabes achica el total',
+      sinPizarra: true,
+      pregunta: 'Se lanza un dado tapado y te dicen que salió par. Tacha las caras que ya no pueden ser.',
+      etiquetaBoton: 'Tacha las caras',
+      metodo: 'Si salió par, el 1, el 3 y el 5 ya no son posibles. Cuenta solo entre las caras que quedan.',
+      explicacion: 'P(mayor que 3 | par) = 2/3: el 4 y el 6, de las 3 caras pares. Sin la pista sería 3/6.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'cond-tabla',
+      insignia: 'Paso 2 · Leer la tabla',
+      sinPizarra: true,
+      pregunta: 'Se elige al azar una mujer del curso. Toca la fila de lo que ya sabes, después la casilla favorable, y arma la fracción.',
+      etiquetaBoton: 'Usa la tabla',
+      metodo: 'La condición es la fila o columna de lo que ya sabes. Su total va abajo en la fracción.',
+      explicacion: 'P(playa | mujer) = 12/16 = 3/4. Se divide por las 16 mujeres, no por los 30 del curso.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'cond-quien',
+      insignia: 'Paso 3 · ¿Quién es la condición?',
+      sinPizarra: true,
+      pregunta: 'Dos enunciados con la misma tabla. En cada uno, toca lo que ya sabes y elige la fracción.',
+      etiquetaBoton: 'Busca la condición',
+      metodo: 'La condición viene después de «de los que…», «dado que…» o «si se sabe que…». Esa fila o columna da el total.',
+      explicacion: 'P(mujer | playa) = 12/18 y P(campo | hombre) = 8/14. P(mujer | playa) no es lo mismo que P(playa | mujer).',
+    },
+    {
+      tipo: 'escena',
+      escena: 'cond-arbol',
+      insignia: 'Paso 4 · El árbol y la fórmula',
+      sinPizarra: true,
+      pregunta: 'La urna de las reglas: 3 rojas y 2 azules, sin reposición. Mira el camino marcado y responde.',
+      etiquetaBoton: 'Mira el árbol',
+      metodo: 'Cada rama del 2.º nivel ya sabe qué salió primero: es una condicional. El camino completo es P(A y B).',
+      explicacion: 'P(A y B) = P(A) × P(B | A). Despejando: P(B | A) = P(A y B) ÷ P(A) = (3/10) ÷ (3/5) = 1/2.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'cond-independencia',
+      insignia: 'Paso 5 · ¿La condición cambia algo?',
+      sinPizarra: true,
+      pregunta: 'Compara la probabilidad sin pista con la probabilidad sabiendo la condición.',
+      etiquetaBoton: 'Compara',
+      metodo: 'Si P(B | A) = P(B), saber A no cambia nada: son independientes.',
+      explicacion: 'Moneda y dado: P(6 | cara) = P(6) = 1/6, independientes. Encuesta: P(playa | mujer) = 75% y P(playa) = 60%, no lo son.',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · Deporte y curso',
+      pregunta:
+        'Resolvamos uno juntos. En 3.º medio, 10 juegan fútbol y 8 vóleibol. En 4.º medio, 14 juegan fútbol y 8 vóleibol. Se elige al azar a alguien que juega fútbol. ¿Cuál es la probabilidad de que sea de 4.º medio?',
+      subpasos: [
+        {
+          instruccion: '¿Qué es lo que ya sabes de la persona elegida?',
+          opciones: [
+            { texto: 'Que es de 4.º medio', pista: 'Eso es lo que te preguntan. Lo que te dicen es otra cosa.' },
+            { texto: 'Que juega fútbol', correcta: true },
+            { texto: 'Nada, se elige de todos', pista: 'Te dicen algo: «se elige a alguien que juega fútbol».' },
+          ],
+          resumenOk: 'La condición es «juega fútbol»',
+        },
+        {
+          instruccion: '¿Cuál es el total de la condición?',
+          opciones: [
+            { texto: '40', pista: '40 son todos. Ya sabes que juega fútbol: cuenta solo a esos.' },
+            { texto: '22', pista: '22 son los de 4.º medio. La condición es fútbol.' },
+            { texto: '24', correcta: true },
+          ],
+          resumenOk: 'Juegan fútbol 10 + 14 = 24',
+        },
+        {
+          instruccion: 'De esos 24, ¿cuántos son de 4.º medio?',
+          opciones: [
+            { texto: '14', correcta: true },
+            { texto: '22', pista: '22 son todos los de 4.º medio. Cuenta solo a los que juegan fútbol.' },
+            { texto: '10', pista: '10 son los de 3.º medio que juegan fútbol.' },
+          ],
+          resumenOk: 'Casos favorables: 14',
+        },
+        {
+          instruccion: 'P(4.º medio | fútbol) =',
+          opciones: [
+            { texto: '14/22 = 7/11', pista: 'Eso es P(fútbol | 4.º medio): la condición al revés.' },
+            { texto: '14/24 = 7/12', correcta: true },
+            { texto: '14/40 = 7/20', pista: 'Dividiste por todos. El total es el de la condición: 24.' },
+          ],
+          resumenOk: 'P(4.º medio | fútbol) = 14/24 = 7/12',
+        },
+      ],
+      metodo: 'Primero la condición, después su total, después los favorables dentro de ella.',
+      explicacion: '14/24 = 7/12. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Tabla',
+      pregunta:
+        'En una encuesta a 20 apoderados y 30 estudiantes, 12 apoderados y 4 estudiantes prefieren el acto en la mañana. Se elige al azar a alguien que prefiere la mañana. ¿Cuál es la probabilidad, en porcentaje, de que sea apoderado? Escribe solo el número.',
+      respuesta: 75,
+      pistas: [
+        { valor: 60, texto: 'Calculaste 12/20: la condición al revés. Ya sabes que prefiere la mañana: el total son 12 + 4.' },
+        { valor: 24, texto: 'Dividiste por las 50 personas. El total es el de la condición: los que prefieren la mañana.' },
+        { valor: 32, texto: 'Esa es la probabilidad de preferir la mañana. Ahora, dentro de esos 16, ¿cuántos son apoderados?' },
+      ],
+      metodo: 'La condición es «prefiere la mañana». Su total va abajo; los apoderados de ese grupo, arriba.',
+      metodoExtra: 'Prefieren la mañana 12 + 4 = 16 personas.',
+      explicacion: '12/16 = 3/4 = 75%.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Fórmula',
+      pregunta:
+        'En una ciudad, el 40% de los días hay viento, y el 10% de los días hay viento y lluvia. Si hoy hay viento, ¿cuál es la probabilidad, en porcentaje, de que llueva? Escribe solo el número.',
+      respuesta: 25,
+      pistas: [
+        { valor: 4, texto: 'Multiplicaste 0,4 × 0,1. Aquí ya tienes P(A y B): despeja dividiendo.' },
+        { valor: 10, texto: '10% es P(viento y lluvia), contando todos los días. Ya sabes que hay viento: divide por P(viento).' },
+        { valor: 30, texto: 'Restaste. La fórmula divide: P(B | A) = P(A y B) ÷ P(A).' },
+      ],
+      metodo: 'P(lluvia | viento) = P(viento y lluvia) ÷ P(viento).',
+      metodoExtra: '0,10 ÷ 0,40 = 1/4.',
+      explicacion: '0,10 ÷ 0,40 = 0,25 = 25%.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES',
+      pregunta:
+        'Un test se prueba en 200 personas. 20 están enfermas y 18 de ellas dan positivo. De las 180 sanas, 18 también dan positivo. Una persona da positivo. ¿Cuál es la probabilidad, en porcentaje, de que esté enferma? Escribe solo el número.',
+      respuesta: 50,
+      pistas: [
+        { valor: 90, texto: '18/20 es P(positivo | enferma): la condición al revés. Ya sabes que dio positivo.' },
+        { valor: 9, texto: 'Dividiste por las 200 personas. El total es el de la condición: los que dieron positivo.' },
+        { valor: 10, texto: '20/200 es P(enferma) sin pista. Ya sabes que dio positivo: eso cambia el total.' },
+      ],
+      metodo: 'La condición es «dio positivo». Cuenta todos los positivos, enfermos y sanos: ese es el total.',
+      metodoExtra: 'Positivos: 18 enfermos + 18 sanos = 36.',
+      explicacion: '18/36 = 1/2 = 50%. Aunque el test acierta con 9 de cada 10 enfermos, un positivo es enfermo solo la mitad de las veces.',
+    },
+  ],
+  grafico: 'probabilidad-condicional',
+  cierre:
+    'Antes de calcular, pregúntate qué es lo que ya sabes: eso va después de «|» y su total va abajo en la fracción. P(A | B) no es P(B | A). Con fórmula, P(B | A) = P(A y B) ÷ P(A). Y si P(B | A) = P(B), los eventos son independientes.',
+};
+
+const PERMUTACION_COMBINATORIA: ActividadCompletarPaso = {
+  id: 'l32-permutacion-combinatoria',
+  tipo: 'completar-paso',
+  titulo: 'Permutación y Combinatoria',
+  intro: {
+    tipo: 'combinatoria-cargos',
+    texto: '5 compañeros postulan a la directiva de la graduación. Antes de contar, predice qué se puede elegir de más formas: un presidente y un tesorero, o dos delegados.',
+    conclusion:
+      'Con cargos hay 20 formas y con delegados 10: Ana presidenta con Beto tesorero no es lo mismo que al revés, pero la pareja de delegados sí. Antes de contar, pregúntate si importa el orden.',
+  },
+  contexto: 'La graduación de 4.º medio: menú, foto, podio y comité. En cada paso, la pregunta clave: ¿importa el orden?',
+  pizarra: ['«Y» → multiplica las opciones', 'Importa el orden → n · (n − 1) · …', 'No importa → lo mismo ÷ r!'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'comb-menu',
+      insignia: 'Paso 1 · Principio multiplicativo',
+      sinPizarra: true,
+      pregunta: 'La cena tiene 3 entradas. Agrega los fondos a la carta y mira cómo crecen los menús.',
+      etiquetaBoton: 'Arma la carta',
+      metodo: 'Cada entrada se combina con cada fondo: una fila por entrada y una columna por fondo.',
+      explicacion: '3 × 4 × 2 = 24 menús. Si eliges una cosa «y» otra, se multiplican las opciones.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'comb-foto',
+      insignia: 'Paso 2 · Permutación',
+      sinPizarra: true,
+      pregunta: 'Sienta a los 4 amigos para la foto y mira cuántas opciones había en cada silla. Después, el podio del baile.',
+      etiquetaBoton: 'Sienta a los amigos',
+      metodo: 'Quien ya está sentado no vuelve a elegirse: cada lugar tiene una opción menos que el anterior.',
+      explicacion: 'Foto: 4! = 24. Podio de 8 parejas: 8 · 7 · 6 = 336. Se multiplica solo por los lugares que hay.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'comb-comite',
+      insignia: 'Paso 3 · Combinación',
+      sinPizarra: true,
+      pregunta: 'El comité de la fiesta tiene 3 integrantes, sin cargos. Junta en el sobre las listas que forman el mismo comité.',
+      etiquetaBoton: 'Llena el sobre',
+      metodo: 'Si no hay cargos, las mismas 3 personas en otro orden son el mismo comité.',
+      explicacion: 'Cada comité aparece en 3! = 6 listas. De 6 personas: 6 · 5 · 4 ÷ 3! = 120 ÷ 6 = 20 comités.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'comb-orden',
+      insignia: 'Paso 4 · ¿Importa el orden?',
+      sinPizarra: true,
+      pregunta: 'Para cada enunciado, elige candado (importa el orden) o sobre (no importa).',
+      etiquetaBoton: 'Clasifica',
+      metodo: 'Cambia a dos de lugar. Si el resultado es otro (otra clave, otro cargo, otra fila), importa el orden.',
+      explicacion: 'Candado: claves, cargos y filas. Sobre: equipos, manos de cartas y saludos.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'comb-juntos',
+      insignia: 'Paso 5 · Los inseparables',
+      sinPizarra: true,
+      pregunta: 'Ana y Beto quieren salir juntos en la foto. Pégalos en un bloque y cuenta.',
+      etiquetaBoton: 'Pega el bloque',
+      metodo: 'Dos que van juntos cuentan como una sola pieza. Después, el bloque se puede ordenar por dentro.',
+      explicacion: '3 piezas: 3! = 6. Por dentro, AB o BA: 2! = 2. Total 6 × 2 = 12.',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · Códigos de la rifa',
+      pregunta:
+        'Resolvamos uno juntos. Cada número de la rifa de la graduación lleva un código de 3 letras distintas, tomadas de A, B, C, D y E. ¿Cuántos códigos distintos hay?',
+      subpasos: [
+        {
+          instruccion: '¿Importa el orden de las letras?',
+          opciones: [
+            { texto: 'No: ABC y CBA tienen las mismas letras', pista: 'Si tu código es ABC y escribes CBA, no es tu código. El orden importa.' },
+            { texto: 'Sí: ABC y CBA son códigos distintos', correcta: true },
+            { texto: 'Depende de qué letras salgan', pista: 'Prueba con cualquier código: al cambiar dos letras de lugar, ¿sigue siendo el mismo?' },
+          ],
+          resumenOk: 'Importa el orden: es una permutación',
+        },
+        {
+          instruccion: '¿Cuántas letras puedes usar en cada posición?',
+          opciones: [
+            { texto: '5, 5 y 5', pista: 'Las letras son distintas: la que usaste no puede volver.' },
+            { texto: '3, 2 y 1', pista: 'En la 1.ª posición puedes poner cualquiera de las 5 letras.' },
+            { texto: '5, 4 y 3', correcta: true },
+          ],
+          resumenOk: '5 opciones, luego 4, luego 3',
+        },
+        {
+          instruccion: '¿Hay que dividir por 3!?',
+          opciones: [
+            { texto: 'No: el orden importa', correcta: true },
+            { texto: 'Sí, por 3! = 6', pista: 'Se divide solo cuando el orden no importa, como en un comité. Aquí ABC y CBA son códigos distintos.' },
+            { texto: 'Sí, por 5!', pista: 'No se divide: el orden importa.' },
+          ],
+          resumenOk: 'No se divide',
+        },
+        {
+          instruccion: '¿Cuántos códigos hay?',
+          opciones: [
+            { texto: '5 × 5 × 5 = 125', pista: 'Eso permite repetir letras. Usa 5, 4 y 3.' },
+            { texto: '5 × 4 × 3 = 60', correcta: true },
+            { texto: '60 ÷ 6 = 10', pista: 'Dividir por 3! cuenta grupos de letras, no códigos.' },
+          ],
+          resumenOk: '5 · 4 · 3 = 60 códigos',
+        },
+      ],
+      metodo: 'Primero decide si importa el orden; después cuenta las opciones de cada lugar y multiplica.',
+      explicacion: '5 · 4 · 3 = 60. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Combinación',
+      pregunta:
+        'El profesor jefe elige a 2 de los 7 mejores promedios para leer juntos el discurso de despedida, sin cargos. ¿De cuántas formas puede elegirlos? Escribe solo el número.',
+      respuesta: 21,
+      pistas: [
+        { valor: 42, texto: 'Contaste con orden: Ana con Beto es la misma pareja que Beto con Ana. Divide por 2! = 2.' },
+        { valor: 14, texto: '7 × 2 multiplica alumnos por cupos. Cuenta 7 · 6 con orden y después divide.' },
+        { valor: 49, texto: '7 × 7 deja elegir dos veces al mismo alumno.' },
+      ],
+      metodo: 'Sin cargos no importa el orden: cuenta con orden y divide por las formas de ordenar a los 2 elegidos.',
+      metodoExtra: 'Con orden: 7 · 6 = 42. Cada pareja aparece 2 veces.',
+      explicacion: '7 · 6 ÷ 2! = 42 ÷ 2 = 21.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Multiplicativo',
+      pregunta:
+        'El polerón de la generación viene en 4 colores y 5 tallas, y puedes pedirlo con o sin tu nombre bordado. ¿Cuántos polerones distintos se pueden pedir? Escribe solo el número.',
+      respuesta: 40,
+      pistas: [
+        { valor: 11, texto: 'Sumaste. Eliges un color «y» una talla «y» si lleva nombre: se multiplica.' },
+        { valor: 20, texto: 'Te faltó el nombre: con o sin nombre son 2 opciones para cada polerón.' },
+        { valor: 9, texto: 'Sumaste colores y tallas. Cada color va con cada talla: se multiplica.' },
+      ],
+      metodo: 'Cada elección tiene sus opciones: colores, tallas y nombre (con o sin). Multiplica.',
+      metodoExtra: 'Con nombre o sin nombre: 2 opciones.',
+      explicacion: '4 · 5 · 2 = 40 polerones.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES',
+      pregunta:
+        'Para la comisión de la fiesta hay 5 hombres y 3 mujeres disponibles. Se eligen 3 personas, sin cargos. ¿De cuántas formas se puede elegir si debe haber al menos una mujer? Escribe solo el número.',
+      respuesta: 46,
+      pistas: [
+        { valor: 56, texto: '56 son todas las comisiones. Quita las que no tienen ninguna mujer.' },
+        { valor: 10, texto: '10 son las comisiones solo de hombres: son las que sobran. Réstalas del total.' },
+        { valor: 336, texto: 'Contaste con orden. Una comisión sin cargos es una combinación: divide por 3!.' },
+        { valor: 276, texto: 'Restaste las comisiones de hombres contadas con orden (60). Divide las dos por 3!.' },
+      ],
+      metodo: '«Al menos una mujer» = todas las comisiones − las que no tienen ninguna mujer.',
+      metodoExtra: 'Todas: 8 · 7 · 6 ÷ 3! = 56. Solo hombres: 5 · 4 · 3 ÷ 3! = 10.',
+      explicacion: '56 − 10 = 46 comisiones con al menos una mujer.',
+    },
+  ],
+  grafico: 'permutacion-combinatoria',
+  cierre:
+    'Antes de contar, pregúntate si importa el orden. Si eliges una cosa «y» otra, multiplicas. Si importa el orden (cargos, podios, claves, filas), cada lugar tiene una opción menos: n · (n − 1) · … Si no importa (grupos, comités, manos), cuentas con orden y divides por r!. Para «juntos», pega un bloque; para «al menos uno», resta el caso «ninguno».',
+};
+
+const MEDIDAS_DISPERSION: ActividadCompletarPaso = {
+  id: 'l34-medidas-dispersion',
+  tipo: 'completar-paso',
+  titulo: 'Medidas de Dispersión',
+  intro: {
+    tipo: 'dispersion-lanzamiento',
+    texto: 'Tomás y Sofía promedian 5 puntos en tiro libre y hay que llevar a uno al campeonato. Mira sus tiros antes de elegir.',
+    conclusion:
+      'Mismo promedio, pero Tomás va de 1 a 9 y Sofía de 4 a 6. El promedio no dice cuánto se alejan los datos: para eso están el rango, la varianza y la desviación estándar.',
+  },
+  contexto: 'La selección de lanzamiento: ¿quién es más parejo? En cada paso, la pregunta es cuánto se alejan los datos de la media.',
+  pizarra: ['Rango = máximo − mínimo', 'σ² = Σ(x − x̄)² ÷ n', 'σ = √σ²'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'disp-rango',
+      insignia: 'Paso 1 · El rango',
+      sinPizarra: true,
+      pregunta: 'Canastas de Matías en 5 partidos. Toca el menor y el mayor para tender el elástico.',
+      etiquetaBoton: 'Tiende el elástico',
+      metodo: 'El rango es la distancia entre el dato más chico y el más grande: máximo − mínimo.',
+      explicacion: 'Rango = 20 − 8 = 12. Con un partido de 38 canastas pasa a 30: un solo dato atípico lo infla.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'disp-flechas',
+      insignia: 'Paso 2 · Distancias a la media',
+      sinPizarra: true,
+      pregunta: 'Puntos de Rocío en 8 rondas, con media 5. Mide cuánto se aleja cada dato de la media.',
+      etiquetaBoton: 'Mide las distancias',
+      metodo: 'La distancia es dato − media: negativa si el dato queda bajo la media, positiva si queda sobre ella.',
+      explicacion: 'Las distancias con signo siempre suman 0. Por eso, para medir la dispersión, se elevan al cuadrado.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'disp-cuadrados',
+      insignia: 'Paso 3 · Varianza y desviación estándar',
+      sinPizarra: true,
+      pregunta: 'Convierte cada distancia en un cuadrado y calcula la varianza y la desviación estándar.',
+      etiquetaBoton: 'Arma los cuadrados',
+      metodo: 'Varianza: promedio de los cuadrados (suma ÷ cantidad de datos). Desviación estándar: la raíz de la varianza.',
+      explicacion: 'σ² = 32 ÷ 8 = 4 puntos² y σ = √4 = 2 puntos.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'disp-parejo',
+      insignia: 'Paso 4 · ¿Quién es más parejo?',
+      sinPizarra: true,
+      pregunta: 'Compara las desviaciones estándar para decidir quién es más homogéneo.',
+      etiquetaBoton: 'Compara',
+      metodo: 'La homogeneidad la dice σ, no el promedio: la σ más chica es la del grupo más parejo.',
+      explicacion: 'Menor σ, datos más juntos. σ = 0 significa que todos los datos son iguales.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'disp-transformar',
+      insignia: 'Paso 5 · Si cambian todos los datos',
+      sinPizarra: true,
+      pregunta: 'Suma 1 punto a todos y después multiplica todo por 2. Mira qué pasa con la nube y con σ.',
+      etiquetaBoton: 'Transforma',
+      metodo: 'Sumar lo mismo a todos corre la nube sin abrirla. Multiplicar la estira.',
+      explicacion: 'Sumar k: σ no cambia. Multiplicar por k: σ × k y σ² × k².',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · Varianza de 4 datos',
+      pregunta: 'Resolvamos uno juntos. Calcula la varianza de 3, 5, 7 y 9.',
+      subpasos: [
+        {
+          instruccion: '¿Cuál es la media?',
+          opciones: [
+            { texto: '5', pista: 'Suma los 4 datos y divide por 4.' },
+            { texto: '6', correcta: true },
+            { texto: '24', pista: '24 es la suma. Falta dividir por 4.' },
+          ],
+          resumenOk: 'x̄ = 24 ÷ 4 = 6',
+        },
+        {
+          instruccion: '¿Cuáles son las distancias a la media?',
+          opciones: [
+            { texto: '−3, −1, 1, 3', correcta: true },
+            { texto: '3, 1, 1, 3', pista: 'Los datos bajo la media dan distancia negativa: 3 − 6 = −3.' },
+            { texto: '−2, 0, 2, 4', pista: 'Esas son las distancias a 5. La media es 6.' },
+          ],
+          resumenOk: 'Distancias: −3, −1, 1, 3',
+        },
+        {
+          instruccion: '¿Cuánto suman sus cuadrados?',
+          opciones: [
+            { texto: '0', pista: 'Esa es la suma sin elevar. Los cuadrados son 9, 1, 1 y 9.' },
+            { texto: '8', pista: 'Sumaste las distancias sin signo. Elévalas al cuadrado.' },
+            { texto: '20', correcta: true },
+          ],
+          resumenOk: '9 + 1 + 1 + 9 = 20',
+        },
+        {
+          instruccion: '¿Cuánto vale la varianza?',
+          opciones: [
+            { texto: '20 ÷ 4 = 5', correcta: true },
+            { texto: '√20', pista: 'Esa raíz no corresponde. La varianza es el promedio de los cuadrados.' },
+            { texto: '20', pista: 'Falta promediar: divide por los 4 datos.' },
+          ],
+          resumenOk: 'σ² = 5',
+        },
+      ],
+      metodo: 'Media, distancias, cuadrados, promedio de los cuadrados.',
+      explicacion: 'σ² = 20 ÷ 4 = 5. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Rango',
+      pregunta: 'Los tiempos, en minutos, de 6 corredores fueron 12, 14, 13, 15, 14 y 31. ¿Cuál es el rango? Escribe solo el número.',
+      respuesta: 19,
+      pistas: [
+        { valor: 3, texto: 'Dejaste fuera el 31. El rango usa el máximo, aunque sea atípico.' },
+        { valor: 43, texto: 'Sumaste. El rango es máximo − mínimo.' },
+        { valor: 17, texto: 'Restaste desde el 14. El mínimo es 12.' },
+      ],
+      metodo: 'Busca el dato más grande y el más chico, y réstalos.',
+      metodoExtra: 'Máximo 31, mínimo 12.',
+      explicacion: '31 − 12 = 19 minutos. El 31 infla el rango: sin él sería 3.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · De σ² a σ',
+      pregunta: 'La varianza de las estaturas de un equipo es 36 cm². ¿Cuál es la desviación estándar, en cm? Escribe solo el número.',
+      respuesta: 6,
+      pistas: [
+        { valor: 18, texto: 'Dividiste por 2. La desviación estándar es la raíz cuadrada de la varianza.' },
+        { valor: 1296, texto: 'Elevaste al cuadrado. Es al revés: σ = √σ².' },
+        { valor: 36, texto: '36 es la varianza, en cm². Saca la raíz para volver a cm.' },
+      ],
+      metodo: 'σ = √σ². ¿Qué número multiplicado por sí mismo da 36?',
+      explicacion: '√36 = 6 cm.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES',
+      pregunta:
+        'Los puntajes de un curso tienen desviación estándar 4. El profesor suma 10 puntos a cada puntaje y después multiplica cada resultado por 3. ¿Cuál es la nueva desviación estándar? Escribe solo el número.',
+      respuesta: 12,
+      pistas: [
+        { valor: 42, texto: 'Le sumaste 10 a σ. Sumar lo mismo a todos no cambia la desviación estándar.' },
+        { valor: 4, texto: 'Sumar no la cambia, pero multiplicar sí: σ se multiplica por 3.' },
+        { valor: 144, texto: '144 es la nueva varianza (σ² × 9). Te piden σ.' },
+        { valor: 14, texto: 'Sumaste 10 a σ. Sumar a todos no la cambia; solo cuenta el × 3.' },
+      ],
+      metodo: 'Sumar a todos no cambia σ. Multiplicar a todos por k multiplica σ por k.',
+      metodoExtra: 'El + 10 no afecta. Queda 4 × 3.',
+      explicacion: 'σ = 4 × 3 = 12. El + 10 solo corre los datos.',
+    },
+  ],
+  grafico: 'medidas-dispersion',
+  cierre:
+    'El promedio no basta: hay que ver cuánto se alejan los datos. El rango (máximo − mínimo) es rápido, pero sensible a los atípicos. La varianza promedia los cuadrados de las distancias a la media, y su raíz, σ, vuelve a las unidades de los datos. Menor σ, grupo más homogéneo. Sumar a todos no cambia σ; multiplicar por k la multiplica por k.',
+};
+
+const DISTRIBUCION_BINOMIAL: ActividadCompletarPaso = {
+  id: 'l35-distribucion-binomial',
+  tipo: 'completar-paso',
+  titulo: 'Distribución Binomial',
+  intro: {
+    tipo: 'binomial-penales',
+    texto: 'Una jugadora convierte el 80% de sus penales y patea una tanda de 3. Patea y mira qué pasa en 100 tandas.',
+    conclusion:
+      'Cada tiro tiene dos resultados, gol o atajada, con p = 0,8. En promedio hace 3 · 0,8 = 2,4 goles, pero lo más frecuente es 3. La distribución binomial calcula la probabilidad de cada cantidad de goles.',
+  },
+  contexto: 'La tanda de penales: 3 tiros, p = 0,8 de gol en cada uno. ¿Qué tan probable es cada cantidad de goles?',
+  pizarra: ['n intentos, p de éxito en cada uno', 'P(X = k) = C(n, k) · pᵏ · (1 − p)ⁿ⁻ᵏ', 'μ = n · p'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'bin-frase',
+      insignia: 'Paso 1 · ¿Es binomial?',
+      sinPizarra: true,
+      pregunta: 'Lee cada enunciado y toca la frase que rompe el modelo binomial, o «Ninguna» si se cumple.',
+      etiquetaBoton: 'Busca la frase',
+      metodo: 'Pregúntate: ¿se sabe cuántos intentos son? ¿Cada uno es éxito o fracaso? ¿p es siempre la misma?',
+      explicacion: '«Sin devolver», «hasta que» y «qué número sale» rompen el modelo.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'bin-fichas',
+      insignia: 'Paso 2 · Un camino',
+      sinPizarra: true,
+      pregunta: 'Una tanda posible: gol, gol, atajada. Pon la probabilidad de cada tiro y calcula la de la tanda.',
+      etiquetaBoton: 'Pon las fichas',
+      metodo: 'Gol vale 0,8 y atajada 1 − 0,8 = 0,2. Los tres tiros pasan a la vez («y»): se multiplican.',
+      explicacion: '0,8 · 0,8 · 0,2 = 0,128.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'bin-atajada',
+      insignia: 'Paso 3 · ¿Cuántos caminos?',
+      sinPizarra: true,
+      pregunta: 'Mueve la atajada entre los 3 tiros y anota cada orden distinto con 2 goles.',
+      etiquetaBoton: 'Mueve la atajada',
+      metodo: 'La atajada puede estar en el 1.º, el 2.º o el 3.º tiro.',
+      explicacion: 'Son 3 = C(3, 2): elegir cuáles 2 de los 3 tiros son gol.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'bin-formula',
+      insignia: 'Paso 4 · La fórmula',
+      sinPizarra: true,
+      pregunta: 'Junta los caminos y la probabilidad de cada uno, y compáralo con la simulación del inicio.',
+      etiquetaBoton: 'Usa la fórmula',
+      metodo: 'P(X = k) = cantidad de caminos × probabilidad de un camino.',
+      explicacion: 'P(2) = 3 · 0,128 = 0,384 y P(3) = 0,8³ = 0,512.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'bin-almenos',
+      insignia: 'Paso 5 · «Al menos» y «a lo más»',
+      sinPizarra: true,
+      pregunta: 'Toca la barra que queda fuera de cada pregunta y réstala de 1.',
+      etiquetaBoton: 'Marca la barra',
+      metodo: '«Al menos 1» deja fuera el 0. «A lo más 2» deja fuera el 3.',
+      explicacion: 'Al menos 1 = 1 − 0,008 = 0,992. A lo más 2 = 1 − 0,512 = 0,488.',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · Test al azar',
+      pregunta:
+        'Resolvamos uno juntos. Un test tiene 4 preguntas de alternativas A, B, C y D, y las respondes al azar. ¿Cuál es la probabilidad de acertar exactamente 2?',
+      subpasos: [
+        {
+          instruccion: '¿Cuáles son n, k y p?',
+          opciones: [
+            { texto: 'n = 4, k = 2, p = 1/4', correcta: true },
+            { texto: 'n = 2, k = 4, p = 1/4', pista: 'n es el total de preguntas (4) y k los aciertos que buscas (2).' },
+            { texto: 'n = 4, k = 2, p = 1/2', pista: 'Hay 4 alternativas y solo una es correcta: p = 1/4.' },
+          ],
+          resumenOk: 'n = 4, k = 2, p = 1/4',
+        },
+        {
+          instruccion: '¿Cuántos caminos tienen 2 aciertos?',
+          opciones: [
+            { texto: '4 · 3 = 12', pista: '12 cuenta con orden. Da lo mismo en qué orden aciertas: divide por 2!.' },
+            { texto: 'C(4, 2) = 6', correcta: true },
+            { texto: '2⁴ = 16', pista: '16 son todas las hojas posibles. Solo cuentan las de 2 aciertos.' },
+          ],
+          resumenOk: '6 caminos',
+        },
+        {
+          instruccion: '¿Cuánto vale un camino, por ejemplo ✓ ✓ ✗ ✗?',
+          opciones: [
+            { texto: '(1/4)² = 1/16', pista: 'Faltan los dos errores: cada uno vale 3/4.' },
+            { texto: '(1/4)² · (3/4)² = 9/256', correcta: true },
+            { texto: '1/4 + 1/4 + 3/4 + 3/4 = 2', pista: 'Una probabilidad no pasa de 1. Las 4 preguntas ocurren a la vez: se multiplica.' },
+          ],
+          resumenOk: 'Un camino: 9/256',
+        },
+        {
+          instruccion: '¿Cuánto es P(X = 2)?',
+          opciones: [
+            { texto: '9/256', pista: 'Es un solo camino. Hay 6.' },
+            { texto: '6/16', pista: 'Los caminos no valen lo mismo que las hojas al azar: cada uno vale 9/256.' },
+            { texto: '6 · 9/256 = 54/256', correcta: true },
+          ],
+          resumenOk: 'P(X = 2) = 54/256 ≈ 21%',
+        },
+      ],
+      metodo: 'Identifica n, k y p; cuenta los caminos y multiplica por la probabilidad de uno.',
+      explicacion: 'C(4, 2) · (1/4)² · (3/4)² = 54/256. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Media',
+      pregunta: 'Una máquina produce un 5% de piezas defectuosas. En un lote de 200 piezas, ¿cuántas defectuosas se esperan? Escribe solo el número.',
+      respuesta: 10,
+      pistas: [
+        { valor: 40, texto: 'Dividiste 200 por 5. El 5% es 0,05: multiplica 200 · 0,05.' },
+        { valor: 1000, texto: 'Multiplicaste por 5. El 5% es 0,05.' },
+        { valor: 190, texto: 'Esas son las piezas buenas. Te preguntan por las defectuosas.' },
+      ],
+      metodo: 'μ = n · p: total de intentos por la probabilidad de éxito.',
+      explicacion: '200 · 0,05 = 10 piezas defectuosas esperadas.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Caminos',
+      pregunta: 'Una jugadora patea 5 penales. ¿De cuántas formas distintas puede convertir exactamente 3? Escribe solo el número.',
+      respuesta: 10,
+      pistas: [
+        { valor: 60, texto: '5 · 4 · 3 cuenta con orden. Da lo mismo el orden de los goles: divide por 3!.' },
+        { valor: 15, texto: '5 · 3 multiplica tiros por goles. Es C(5, 3).' },
+        { valor: 32, texto: '2⁵ = 32 son todas las tandas. Solo cuentan las de 3 goles.' },
+      ],
+      metodo: 'Elige cuáles 3 de los 5 tiros son gol, sin orden: C(5, 3).',
+      metodoExtra: 'C(5, 3) = 5 · 4 · 3 ÷ 3!.',
+      explicacion: 'C(5, 3) = 60 ÷ 6 = 10 formas.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES',
+      pregunta:
+        'La probabilidad de lluvia es 30% cada día, independiente de un día a otro. ¿Cuál es la probabilidad, en porcentaje, de que llueva exactamente uno de los próximos 2 días? Escribe solo el número.',
+      respuesta: 42,
+      pistas: [
+        { valor: 21, texto: 'Calculaste un solo camino (0,3 · 0,7). Puede llover el 1.º o el 2.º día: hay 2 caminos.' },
+        { valor: 51, texto: '51% es «al menos un día»: incluye que llueva los dos. Te piden exactamente uno.' },
+        { valor: 9, texto: '9% es que llueva los dos días.' },
+        { valor: 60, texto: 'Sumaste 30% + 30%. Cada camino es «llueve un día y el otro no»: 0,3 · 0,7.' },
+        { valor: 49, texto: '49% es que no llueva ningún día.' },
+      ],
+      metodo: 'n = 2, k = 1, p = 0,3. Caminos × probabilidad de un camino.',
+      metodoExtra: 'C(2, 1) = 2 caminos; cada uno vale 0,3 · 0,7.',
+      explicacion: '2 · 0,3 · 0,7 = 0,42 = 42%.',
+    },
+  ],
+  grafico: 'distribucion-binomial',
+  cierre:
+    'Si repites n veces un intento con éxito o fracaso, p constante e intentos independientes, el número de éxitos es binomial. P(X = k) = C(n, k) · pᵏ · (1 − p)ⁿ⁻ᵏ: caminos por la probabilidad de uno. En promedio hay μ = n · p éxitos, pero lo más probable no siempre es el promedio. «Al menos 1» = 1 − P(0).',
+};
+
+const ESTADISTICA_DESCRIPTIVA: ActividadCompletarPaso = {
+  id: 'l33-estadistica-descriptiva',
+  tipo: 'completar-paso',
+  titulo: 'Estadística Descriptiva',
+  intro: {
+    tipo: 'estadistica-notas',
+    texto: 'Dos cursos tienen promedio 5. Antes de mirar sus notas, predice si son parecidas.',
+    conclusion:
+      'Un mismo promedio puede esconder notas muy distintas. Por eso se usan tres medidas: la media, la mediana y la moda.',
+  },
+  contexto: 'Las notas del curso: tres maneras de resumir una lista de datos en un solo número.',
+  pizarra: ['Media = suma ÷ cantidad', 'Mediana: ordena y toma el centro', 'Moda: el dato que más se repite'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'estad-media',
+      insignia: 'Paso 1 · La media es emparejar',
+      sinPizarra: true,
+      pregunta: 'Pasa puntos de las notas altas a las bajas hasta que todas queden iguales.',
+      etiquetaBoton: 'Empareja las barras',
+      metodo: 'Toca una barra alta y después una baja: le pasas un punto. Repite hasta que todas tengan la misma altura.',
+      explicacion: 'Media = (3 + 7 + 4 + 6 + 5) ÷ 5 = 25 ÷ 5 = 5. Repartir el total en partes iguales es dividir.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'estad-mediana',
+      insignia: 'Paso 2 · La mediana es la del centro',
+      sinPizarra: true,
+      pregunta: 'Ordena las notas de menor a mayor y busca la del centro.',
+      etiquetaBoton: 'Ordena las notas',
+      metodo: 'Primero ordena. La del centro deja la misma cantidad de notas a cada lado.',
+      explicacion: 'Con 7 notas la mediana es la 4.ª (5). Con 6 notas se promedian la 3.ª y la 4.ª: (4 + 6) ÷ 2 = 5.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'estad-moda',
+      insignia: 'Paso 3 · La moda es la que más se repite',
+      sinPizarra: true,
+      pregunta: 'Busca la nota que más se repite.',
+      etiquetaBoton: 'Busca la repetida',
+      metodo: 'Cuenta cuántas veces aparece cada dato. Si dos empatan en el máximo, las dos son moda.',
+      explicacion: 'Notas: la moda es 6 (3 veces). Tallas: 38 y 40 aparecen 2 veces cada una, así que hay dos modas.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'estad-extremo',
+      insignia: 'Paso 4 · Un dato extremo',
+      sinPizarra: true,
+      pregunta: 'Llega un sueldo mucho más alto que el resto. Predice qué medida cambia más.',
+      etiquetaBoton: 'Predice',
+      metodo: 'La media usa el valor de todos los datos; la mediana solo mira cuál queda al centro.',
+      explicacion: 'Media: de 500 a 1.000. Mediana: se queda en 500. Con datos extremos, la mediana representa mejor.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'estad-cual',
+      insignia: 'Paso 5 · ¿Qué medida conviene?',
+      sinPizarra: true,
+      pregunta: 'Así se ven en la PAES. Elige la medida que conviene en cada caso.',
+      etiquetaBoton: 'Elige la medida',
+      metodo: '¿Lo que más se repite? Moda. ¿Hay datos extremos? Mediana. ¿Todos cuentan por igual? Media.',
+      explicacion: 'Tallas y colores: moda. Sueldos con uno gigante: mediana. Notas que valen lo mismo: media.',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · La nota que falta',
+      pregunta:
+        'Resolvamos uno juntos. Tienes 4,0, 5,5 y 6,0, y falta una nota. Las cuatro valen lo mismo. ¿Qué nota necesitas para terminar con promedio 5,5?',
+      subpasos: [
+        {
+          instruccion: 'Para tener promedio 5,5 con 4 notas, ¿cuánto deben sumar las cuatro?',
+          opciones: [
+            { texto: '5,5', pista: 'Ese es el promedio. La suma es promedio × cantidad de notas.' },
+            { texto: '22', correcta: true },
+            { texto: '16,5', pista: 'Multiplicaste por 3, pero serán 4 notas.' },
+          ],
+          resumenOk: 'Suma necesaria: 5,5 × 4 = 22',
+        },
+        {
+          instruccion: '¿Cuánto suman las tres notas que ya tienes?',
+          opciones: [
+            { texto: '15,5', correcta: true },
+            { texto: '15', pista: 'Revisa: 4,0 + 5,5 = 9,5, y 9,5 + 6,0 = 15,5.' },
+            { texto: '16', pista: 'Revisa: 4,0 + 5,5 = 9,5, y 9,5 + 6,0 = 15,5.' },
+          ],
+          resumenOk: 'Llevas 4,0 + 5,5 + 6,0 = 15,5',
+        },
+        {
+          instruccion: 'La nota que falta es:',
+          opciones: [
+            { texto: '5,5', pista: 'Con otro 5,5 la suma sería 21, no 22. Tu 4,0 baja el promedio.' },
+            { texto: '7,0', pista: 'Con un 7,0 la suma sería 22,5: te pasas.' },
+            { texto: '6,5', correcta: true },
+          ],
+          resumenOk: 'Nota que falta = 22 − 15,5 = 6,5',
+        },
+      ],
+      metodo: 'Promedio × cantidad = suma total. Lo que falta es la suma total menos lo que ya tienes.',
+      explicacion: '5,5 × 4 = 22 y 22 − 15,5 = 6,5. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Mediana',
+      pregunta: 'Los puntajes de 6 jugadores son 10, 16, 7, 14, 20 y 12. ¿Cuál es la mediana?',
+      respuesta: 13,
+      pistas: [
+        { valor: 14, texto: '¿Ordenaste? 7, 10, 12, 14, 16, 20. Con 6 datos hay dos en el centro.' },
+        { valor: 12, texto: 'Con 6 datos hay dos en el centro: 12 y 14. Promédialos.' },
+        { valor: 26, texto: 'Sumaste las dos del centro, pero falta dividir por 2.' },
+      ],
+      metodo: 'Ordena de menor a mayor. Con una cantidad par de datos, la mediana es el promedio de los dos del centro.',
+      metodoExtra: 'Ordenados: 7, 10, 12, 14, 16, 20.',
+      explicacion: '(12 + 14) ÷ 2 = 13.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Media con un dato nuevo',
+      pregunta: 'Cinco amigos tienen en promedio 14 años. Se une al grupo uno de 20 años. ¿Cuál es el nuevo promedio de edad?',
+      respuesta: 15,
+      pistas: [
+        { valor: 17, texto: 'Promediaste 14 y 20 como si fueran solo dos personas. Son 6.' },
+        { valor: 18, texto: 'La suma (90) está bien, pero ahora son 6 personas, no 5.' },
+      ],
+      metodo: 'Calcula la suma de las 5 edades (promedio × cantidad), agrega la nueva y divide por 6.',
+      metodoExtra: '14 × 5 = 70 años entre los cinco.',
+      explicacion: '(70 + 20) ÷ 6 = 90 ÷ 6 = 15.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES',
+      pregunta:
+        'Un estudiante tiene 4 pruebas con promedio 60 puntos. ¿Cuántos puntos necesita en la 5.ª prueba para que su promedio sea 64? Todas valen lo mismo.',
+      respuesta: 80,
+      pistas: [
+        { valor: 68, texto: 'Promediaste 60 con la nota nueva como si fueran dos datos. Son 5 pruebas.' },
+        { valor: 64, texto: 'Con 64 el promedio quedaría bajo 64: las 4 primeras promedian 60.' },
+        { valor: 4, texto: '4 es la diferencia entre los promedios. Busca la suma total.' },
+      ],
+      metodo: 'Suma necesaria = promedio deseado × cantidad. Resta lo que ya suma.',
+      metodoExtra: 'Necesita 64 × 5 = 320 puntos; tiene 60 × 4 = 240.',
+      explicacion: '320 − 240 = 80 puntos.',
+    },
+  ],
+  grafico: 'estadistica-descriptiva',
+  cierre:
+    'Media: suma ÷ cantidad, y se mueve con los datos extremos. Mediana: ordena y toma el centro (si son pares, promedia los dos del centro). Moda: el dato que más se repite. Elige según la situación.',
+};
+
+const TABLAS_GRAFICOS: ActividadCompletarPaso = {
+  id: 'l56-tablas-graficos',
+  tipo: 'completar-paso',
+  titulo: 'Tablas y Gráficos Estadísticos',
+  intro: {
+    tipo: 'tablas-horas',
+    texto: 'Veinte estudiantes respondieron cuántas horas estudian al día. Intenta ver cuál es la respuesta más común mirando solo la lista.',
+    conclusion:
+      'Una tabla de frecuencias ordena los datos y cuenta cuántas veces aparece cada uno. Desde ella se calculan porcentajes, acumulados y promedios, y se dibujan los gráficos.',
+  },
+  contexto: 'La encuesta de horas de estudio: 20 respuestas, de 0 a 4 horas.',
+  pizarra: ['f: cuántas veces · fr = f ÷ n', 'F: suma de f hacia abajo', 'Promedio = Σ(dato × f) ÷ n'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'tabla-contar',
+      insignia: 'Paso 1 · Contar: la frecuencia absoluta',
+      sinPizarra: true,
+      pregunta: 'Toca cada respuesta para anotarla en su fila de la tabla.',
+      etiquetaBoton: 'Cuenta las respuestas',
+      metodo: 'Cada respuesta suma una rayita en la fila de sus horas. Al final, la columna f debe sumar 20.',
+      explicacion: 'f = 1, 3, 7, 5 y 4. Suman 20 = n: cada estudiante quedó contado una vez.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'tabla-fr',
+      insignia: 'Paso 2 · Relativa y acumulada',
+      sinPizarra: true,
+      pregunta: 'Completa la tabla con la frecuencia relativa (fr) y la acumulada (F).',
+      etiquetaBoton: 'Completa la tabla',
+      metodo: 'fr = f ÷ 20. F suma las f desde la primera fila hasta la fila actual.',
+      explicacion: 'fr(2 h) = 7 ÷ 20 = 35%. F(2 h) = 1 + 3 + 7 = 11. «3 horas o más» = 20 − 11 = 9.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'tabla-promedio',
+      insignia: 'Paso 3 · Promedio desde la tabla',
+      sinPizarra: true,
+      pregunta: 'Calcula el promedio de horas de estudio usando la tabla.',
+      etiquetaBoton: 'Calcula el promedio',
+      metodo: 'Cada valor se cuenta tantas veces como su f: multiplica horas × f, suma y divide por los 20 estudiantes.',
+      explicacion: '(0·1 + 1·3 + 2·7 + 3·5 + 4·4) ÷ 20 = 48 ÷ 20 = 2,4 horas.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'tabla-graficos',
+      insignia: 'Paso 4 · Leer los gráficos',
+      sinPizarra: true,
+      pregunta: 'La misma tabla, dibujada como gráfico de barras y como gráfico circular.',
+      etiquetaBoton: 'Lee el gráfico',
+      metodo: 'En barras, la altura es la f. En el circular, cada sector es la fr (f ÷ n).',
+      explicacion: 'La barra más alta (2 h) es la moda. 7 − 4 = 3 estudiantes más. En el círculo, 2 h ocupa 35%.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'tabla-cual',
+      insignia: 'Paso 5 · ¿Qué gráfico conviene?',
+      sinPizarra: true,
+      pregunta: 'Elige el gráfico que conviene en cada caso.',
+      etiquetaBoton: 'Elige el gráfico',
+      metodo: '¿Categorías para comparar? Barras. ¿Partes de un total? Circular. ¿Cambia en el tiempo? Línea.',
+      explicacion: 'Temperatura y ventas mes a mes: línea. Presupuesto: circular. Votos por candidato: barras.',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · Goles por partido',
+      pregunta:
+        'Resolvamos uno juntos. Un equipo jugó varios partidos: en 3 hizo 0 goles, en 4 hizo 1 gol, en 2 hizo 2 goles y en 1 hizo 3 goles. ¿Cuál es el promedio de goles por partido?',
+      subpasos: [
+        {
+          instruccion: '¿Cuántos partidos jugó en total (n)?',
+          opciones: [
+            { texto: '4', pista: '4 son las filas (0, 1, 2 y 3 goles). Suma las f: 3 + 4 + 2 + 1.' },
+            { texto: '10', correcta: true },
+            { texto: '6', pista: 'Esa es la suma de los goles distintos (0 + 1 + 2 + 3). Suma las f.' },
+          ],
+          resumenOk: 'n = 3 + 4 + 2 + 1 = 10 partidos',
+        },
+        {
+          instruccion: '¿Cuántos goles hizo en total, Σ(goles × f)?',
+          opciones: [
+            { texto: '6', pista: 'Sumaste 0 + 1 + 2 + 3 sin las f. Cada gol se repite tantas veces como su f.' },
+            { texto: '10', pista: 'Esa es la cantidad de partidos. Multiplica goles × f en cada fila.' },
+            { texto: '11', correcta: true },
+          ],
+          resumenOk: '0·3 + 1·4 + 2·2 + 3·1 = 11 goles',
+        },
+        {
+          instruccion: 'Promedio de goles por partido:',
+          opciones: [
+            { texto: '1,1', correcta: true },
+            { texto: '2,75', pista: 'Dividiste 11 por las 4 filas. Son 10 partidos.' },
+            { texto: '1,5', pista: 'Eso es (0 + 1 + 2 + 3) ÷ 4: ignora las frecuencias.' },
+          ],
+          resumenOk: 'Promedio = 11 ÷ 10 = 1,1 goles',
+        },
+      ],
+      metodo: 'n = suma de las f. Total = Σ(dato × f). Promedio = total ÷ n.',
+      explicacion: '11 ÷ 10 = 1,1 goles por partido. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Frecuencia relativa',
+      pregunta: 'En una encuesta a 40 personas, 14 prefieren el té. ¿Cuál es la frecuencia relativa de «té», en porcentaje? Escribe solo el número.',
+      respuesta: 35,
+      pistas: [
+        { valor: 14, texto: '14 es la frecuencia absoluta. La relativa la compara con el total: 14 ÷ 40.' },
+        { valor: 26, texto: '26 son los que no prefieren té. Calcula 14 ÷ 40.' },
+      ],
+      metodo: 'fr = f ÷ n. Después multiplica por 100 para el porcentaje.',
+      metodoExtra: '14 ÷ 40 = 0,35.',
+      explicacion: '14 ÷ 40 = 0,35 = 35%.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Frecuencia acumulada',
+      pregunta: 'Notas de un curso: 3 estudiantes con 4, 6 con 5, 8 con 6 y 3 con 7. ¿Cuántos estudiantes tienen nota 5 o menos?',
+      respuesta: 9,
+      pistas: [
+        { valor: 6, texto: '6 son solo los que tienen 5. «5 o menos» incluye también a los que tienen 4.' },
+        { valor: 17, texto: '17 es «6 o menos». Detente en la fila del 5.' },
+        { valor: 11, texto: 'Sumaste los que tienen 6 o más. «5 o menos» es 3 + 6.' },
+      ],
+      metodo: 'Es la frecuencia acumulada F del 5: suma las f desde la primera fila hasta la del 5.',
+      metodoExtra: 'F(4) = 3, F(5) = 3 + 6.',
+      explicacion: 'F(5) = 3 + 6 = 9 estudiantes.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES',
+      pregunta:
+        'En una encuesta sobre cantidad de mascotas, 2 familias tienen 0, x familias tienen 1, 6 familias tienen 2 y 2 familias tienen 3. Si el promedio es 1,5 mascotas por familia, ¿cuánto vale x?',
+      respuesta: 6,
+      pistas: [
+        { valor: 10, texto: '10 es la cantidad de familias sin contar a las x. El total es 10 + x.' },
+        { valor: 2, texto: 'Revisa: con x = 2 el total de mascotas es 20 y hay 12 familias, y 20 ÷ 12 no es 1,5.' },
+      ],
+      metodo: 'Total de mascotas = Σ(mascotas × f) = x + 18. Total de familias = 10 + x. Promedio = total de mascotas ÷ familias.',
+      metodoExtra: '(x + 18) ÷ (10 + x) = 1,5 → x + 18 = 15 + 1,5x.',
+      explicacion: 'x + 18 = 15 + 1,5x → 3 = 0,5x → x = 6. Comprueba: 24 mascotas ÷ 16 familias = 1,5.',
+    },
+  ],
+  grafico: 'tablas-graficos',
+  cierre:
+    'Una tabla de frecuencias cuenta cuántas veces aparece cada dato (f). fr = f ÷ n y F suma las f hacia abajo. El promedio desde una tabla es Σ(dato × f) ÷ n. Barras para comparar, circular para partes de un total y línea para cambios en el tiempo.',
+};
+
+const MEDIDAS_POSICION: ActividadCompletarPaso = {
+  id: 'l42-medidas-posicion',
+  tipo: 'completar-paso',
+  titulo: 'Medidas de Posición',
+  intro: {
+    tipo: 'posicion-viaje',
+    texto: 'Once estudiantes anotaron cuántos minutos tardan en llegar al colegio. Tú tardas 22. ¿Estás entre los que más tardan?',
+    conclusion:
+      'Las medidas de posición no promedian: ordenan los datos y los cortan en partes iguales. Q1, Q2 y Q3 dividen la fila en 4 partes del 25% cada una.',
+  },
+  contexto: 'Los minutos de viaje al colegio: ordenar, cortar en cuartos y dibujar el diagrama de cajón.',
+  pizarra: ['Ordena → Q2 = centro de todos', 'Q1 y Q3 = centro de cada mitad', 'RIC = Q3 − Q1 · atípico > Q3 + 1,5·RIC'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'pos-impar',
+      insignia: 'Paso 1 · Cortar la fila (n impar)',
+      sinPizarra: true,
+      pregunta: 'La fila de 11 datos ya está ordenada. Encuentra Q2, Q1 y Q3 tocando los datos.',
+      etiquetaBoton: 'Toca los cuartiles',
+      metodo: 'Q2 es el dato del centro. Quítalo y busca el centro de la mitad de abajo (Q1) y el de la mitad de arriba (Q3).',
+      explicacion: 'Q2 = 18, Q1 = 10 y Q3 = 26.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'pos-par',
+      insignia: 'Paso 2 · Cuando n es par',
+      sinPizarra: true,
+      pregunta: 'Ahora el 4.º B: 8 datos. Encuentra Q2, Q1 y Q3.',
+      etiquetaBoton: 'Calcula los cuartiles',
+      metodo: 'Q2 es el promedio de los dos centrales. Cada mitad se lleva 4 datos y su mediana es el promedio de sus dos centrales.',
+      explicacion: 'Q2 = (12 + 14) ÷ 2 = 13. Q1 = (6 + 10) ÷ 2 = 8. Q3 = (16 + 20) ÷ 2 = 18.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'pos-cajon',
+      insignia: 'Paso 3 · Armar el diagrama de cajón',
+      sinPizarra: true,
+      pregunta: 'Pon cada etiqueta en su punto de la recta para armar el cajón del 4.º A.',
+      etiquetaBoton: 'Arma el cajón',
+      metodo: 'El cajón va de Q1 a Q3, la raya interior es Q2 y los bigotes llegan al mínimo y al máximo. RIC = Q3 − Q1.',
+      explicacion: 'Mín 5, Q1 10, Q2 18, Q3 26, Máx 40. RIC = 26 − 10 = 16.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'pos-leer',
+      insignia: 'Paso 4 · Leer el cajón',
+      sinPizarra: true,
+      pregunta: 'Lee el diagrama de cajón y compáralo con el de otro curso.',
+      etiquetaBoton: 'Lee el cajón',
+      metodo: 'Cada tramo (mín–Q1, Q1–Q2, Q2–Q3, Q3–máx) tiene el 25% de los datos. El ancho del cajón mide la dispersión del 50% central.',
+      explicacion: 'Dentro del cajón: 50%. Sobre Q3: 25% (Q3 = P75). El 4.º A tiene el cajón más ancho: más disperso.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'pos-atipico',
+      insignia: 'Paso 5 · ¿Hay un dato atípico?',
+      sinPizarra: true,
+      pregunta: 'En el 4.º C alguien vive muy lejos. Usa la regla del 1,5 · RIC para decidir si su dato es atípico.',
+      etiquetaBoton: 'Busca el atípico',
+      metodo: 'Límite superior = Q3 + 1,5 · RIC. Límite inferior = Q1 − 1,5 · RIC. Lo que queda fuera es atípico.',
+      explicacion: '1,5 · 16 = 24. Límite superior = 26 + 24 = 50. El 60 es atípico.',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · Q1 con n par',
+      pregunta: 'Resolvamos uno juntos. Puntajes ordenados de 8 jugadores: 3, 5, 7, 8, 10, 12, 15, 17. ¿Cuánto vale Q1?',
+      subpasos: [
+        {
+          instruccion: 'Primero, Q2 (son 8 datos):',
+          opciones: [
+            { texto: '8', pista: '8 es solo uno de los dos centrales. Promedia 8 y 10.' },
+            { texto: '18', pista: 'Esa es la suma de los dos centrales. Falta dividir por 2.' },
+            { texto: '9', correcta: true },
+          ],
+          resumenOk: 'Q2 = (8 + 10) ÷ 2 = 9',
+        },
+        {
+          instruccion: '¿Cuál es la mitad de abajo?',
+          opciones: [
+            { texto: '3, 5, 7, 8', correcta: true },
+            { texto: '3, 5, 7', pista: 'Con n par, cada mitad se lleva la mitad de los datos: 4 y 4. El 8 va abajo.' },
+            { texto: '3, 5, 7, 8, 10', pista: 'El 10 es uno de los centrales de arriba. Cada mitad tiene 4 datos.' },
+          ],
+          resumenOk: 'Mitad de abajo: 3, 5, 7, 8',
+        },
+        {
+          instruccion: 'Q1 es la mediana de esa mitad:',
+          opciones: [
+            { texto: '3', pista: '3 es el mínimo. Q1 es el centro de 3, 5, 7, 8.' },
+            { texto: '6', correcta: true },
+            { texto: '5', pista: '5 es uno de los dos del centro de la mitad. Promedia 5 y 7.' },
+          ],
+          resumenOk: 'Q1 = (5 + 7) ÷ 2 = 6',
+        },
+      ],
+      metodo: 'Ordena, parte en dos mitades y saca la mediana de la mitad de abajo.',
+      explicacion: 'Q1 = 6: un 25% de los jugadores sacó 6 o menos. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Rango intercuartílico',
+      pregunta: 'Puntos de 7 partidos, ordenados: 12, 15, 18, 20, 24, 27, 30. ¿Cuánto vale el RIC?',
+      respuesta: 12,
+      pistas: [
+        { valor: 18, texto: '18 es el rango (máximo − mínimo). El RIC es Q3 − Q1.' },
+        { valor: 7, texto: '7 es Q3 − Q2. El RIC va desde Q1, no desde la mediana.' },
+        { valor: 15, texto: '15 es Q1. Falta encontrar Q3 y restar.' },
+      ],
+      metodo: 'Q2 = 20 (el centro). Q1 es el centro de 12, 15, 18 y Q3 el centro de 24, 27, 30.',
+      metodoExtra: 'Q1 = 15 y Q3 = 27.',
+      explicacion: 'RIC = 27 − 15 = 12.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Límite de atípicos',
+      pregunta: 'En un diagrama de cajón, Q1 = 20 y Q3 = 32. ¿Desde qué valor un dato grande es atípico? Calcula el límite superior.',
+      respuesta: 50,
+      pistas: [
+        { valor: 18, texto: '18 es 1,5 · RIC. Súmalo a Q3.' },
+        { valor: 38, texto: '38 = 20 + 18: partiste desde Q1. El límite superior parte desde Q3.' },
+        { valor: 44, texto: '44 = 32 + 12: sumaste el RIC sin multiplicar por 1,5.' },
+      ],
+      metodo: 'RIC = Q3 − Q1. Límite superior = Q3 + 1,5 · RIC.',
+      metodoExtra: 'RIC = 12 y 1,5 · 12 = 18.',
+      explicacion: 'Límite superior = 32 + 18 = 50.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES',
+      pregunta:
+        'Un ensayo lo rindieron 40 estudiantes. La mediana del puntaje fue 600 y el tercer cuartil, 720. ¿Cuántos estudiantes obtuvieron entre 600 y 720 puntos?',
+      respuesta: 10,
+      pistas: [
+        { valor: 20, texto: '20 es la mitad del curso. Entre Q2 y Q3 hay solo un cuarto.' },
+        { valor: 30, texto: '30 son los que quedan bajo Q3. Entre Q2 y Q3 hay un solo tramo del cajón.' },
+        { valor: 25, texto: '25 es el porcentaje. La pregunta pide estudiantes: 25% de 40.' },
+      ],
+      metodo: 'La mediana es Q2. Entre Q2 y Q3 queda el 25% de los datos.',
+      metodoExtra: '25% de 40 = 40 ÷ 4.',
+      explicacion: 'Entre Q2 y Q3 está el 25%: 40 ÷ 4 = 10 estudiantes.',
+    },
+  ],
+  grafico: 'medidas-posicion',
+  cierre:
+    'Ordena primero. Q2 es el centro; Q1 y Q3, el centro de cada mitad (con n par, promedia los dos centrales). RIC = Q3 − Q1 es el ancho del cajón. P25 = Q1, P50 = Q2, P75 = Q3. Un dato es atípico si queda fuera de Q1 − 1,5·RIC o Q3 + 1,5·RIC.',
 };
 
 const CONCEPTOS_PROBABILIDAD: ActividadCompletarPaso = {
@@ -6598,6 +7990,13 @@ export const ACTIVIDADES: Record<number, ActividadCompletarPaso> = {
   39: NOTACION_CIENTIFICA,
   30: PROBABILIDAD_SIMPLE,
   55: REGLAS_PROBABILIDAD,
+  31: PROBABILIDAD_CONDICIONAL,
+  32: PERMUTACION_COMBINATORIA,
+  34: MEDIDAS_DISPERSION,
+  35: DISTRIBUCION_BINOMIAL,
+  33: ESTADISTICA_DESCRIPTIVA,
+  56: TABLAS_GRAFICOS,
+  42: MEDIDAS_POSICION,
   29: CONCEPTOS_PROBABILIDAD,
   49: OPERATORIA,
   50: RAICES_ENESIMAS,

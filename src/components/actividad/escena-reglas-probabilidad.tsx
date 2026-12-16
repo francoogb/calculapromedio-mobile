@@ -1,21 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, ReduceMotion, ZoomIn } from 'react-native-reanimated';
 import Svg, { Line } from 'react-native-svg';
-import { scheduleOnRN } from 'react-native-worklets';
-
-import { useBloqueoScroll } from '@/components/actividad/bloqueo-scroll';
 import { BotonMarca, Resultado, Segmentado, Tarjeta, type PropsEscenaPaso } from '@/components/actividad/ui-escena';
 import { Colors } from '@/constants/theme';
 
 /**
- * L55 · Reglas de probabilidad: «La máquina de chicles», con las herramientas de la PAES.
- * - Intro: se saca un chicle rojo y se elige devolverlo o comerlo; P(2.º rojo) queda en 3/5 o baja a 2/4.
- * - Paso 1: mazo de enunciados; cada tarjeta se desliza a «o → sumo» (izquierda) o «y → multiplico» (derecha).
- * - Paso 2: naipe de 12 cartas; se tocan las que son corazón o figura y se completa 4/12 + 6/12 − ?/12.
- * - Paso 3: árbol de dos extracciones con reposición; se ponen las fracciones en las ramas y se multiplica el camino.
- * - Paso 4: el mismo árbol sin reposición: las ramas del 2.º nivel cambian; «distinto color» suma dos caminos.
+ * L55 · Reglas de probabilidad con un mapa de decisión de 4 casillas: ¿dice «o» o «y»?
+ * «o» → ¿pueden pasar juntos? (no: sumar · sí: sumar y restar lo común).
+ * «y» → ¿lo 1.º cambia lo 2.º? (no: multiplicar · sí: multiplicar con lo que queda).
+ * - Intro: un dado; «par o mayor que 4» (4 caras) contra «par y mayor que 4» (1 cara); aparece el mapa vacío.
+ * - Paso 1: dado, «1 o 6»: no pueden pasar juntos → 1/6 + 1/6.
+ * - Paso 2: naipe de 12; se pintan corazones y figuras; J♥ y Q♥ quedan ×2 → 4/12 + 6/12 − 2/12.
+ * - Paso 3: tabla moneda × dado; «sello y menor que 3» = 2/12 = 1/2 × 2/6.
+ * - Paso 4: urna viva y árbol sin reposición: 3/5 × 2/4 (contra 3/5 × 3/5 si se devolviera).
+ * - Paso 5: cada enunciado se lleva a su casilla del mapa.
  */
 
 const colors = Colors.dark;
@@ -23,122 +22,162 @@ const C_ROJO = '#f87171';
 const C_AZUL = '#38bdf8';
 const C_VIOLET = '#a78bfa';
 const C_ORO = '#fbbf24';
-const C_OK = '#4ade80';
 const LIENZO = '#0B1020';
 const RM = ReduceMotion.System;
-const RESORTE = { duration: 380, dampingRatio: 0.75, reduceMotion: RM };
 
 function useAncho() {
   const [ancho, setAncho] = useState(0);
   return [ancho, (e: LayoutChangeEvent) => setAncho(e.nativeEvent.layout.width)] as const;
 }
 
-const pct = (n: number, d: number) => `${Math.round((n / d) * 100)}%`;
+// ─── Bolitas de la urna (árbol del paso 4) ──────────────────────────────────────────────
 
-// ─── Máquina de chicles (intro) ──────────────────────────────────────────────────────────
-
-function Chicle({ color, lado = 22 }: { color: 'rojo' | 'azul'; lado?: number }) {
+function Bolita({ color, lado = 22 }: { color: 'rojo' | 'azul'; lado?: number }) {
   return (
-    <View style={[styles.chicle, { width: lado, height: lado, borderRadius: lado / 2 }, color === 'rojo' ? styles.chicleRojo : styles.chicleAzul]}>
-      <View style={styles.chicleBrillo} />
+    <View style={[styles.bolita, { width: lado, height: lado, borderRadius: lado / 2 }, color === 'rojo' ? styles.bolitaRojo : styles.bolitaAzul]}>
+      <View style={styles.bolitaBrillo} />
     </View>
   );
 }
 
-function Maquina({ rojos, azules }: { rojos: number; azules: number }) {
+// ─── Mapa de decisión: 4 casillas que se llenan paso a paso ──────────────────────────────
+
+const CASILLAS = [
+  { rama: 'o', pregunta: 'No pueden pasar juntos', regla: 'Sumar', ejemplo: '1/6 + 1/6', color: C_VIOLET },
+  { rama: 'o', pregunta: 'Sí pueden pasar juntos', regla: 'Sumar y restar lo común', ejemplo: '4/12 + 6/12 − 2/12', color: C_VIOLET },
+  { rama: 'y', pregunta: 'Lo 1.º no cambia lo 2.º', regla: 'Multiplicar', ejemplo: '1/2 × 2/6', color: C_ROJO },
+  { rama: 'y', pregunta: 'Lo 1.º sí cambia lo 2.º', regla: 'Multiplicar con lo que queda', ejemplo: '3/5 × 2/4', color: C_ROJO },
+];
+
+/**
+ * `hasta`: cuántas casillas muestran su regla. `activa`: la casilla del paso actual (borde dorado).
+ * Con `onElegir`, las casillas son botones (paso 5).
+ */
+export function MapaReglas({
+  hasta,
+  activa,
+  onElegir,
+  ejemplos = false,
+}: {
+  hasta: number;
+  activa?: number;
+  onElegir?: (i: number) => void;
+  ejemplos?: boolean;
+}) {
   return (
-    <View style={styles.maquina} accessibilityLabel={`Máquina con ${rojos} chicles rojos y ${azules} azules`}>
-      <View style={styles.globo}>
-        {Array.from({ length: rojos }, (_, i) => (
-          <Animated.View key={`r${i}`} entering={ZoomIn.duration(200).reduceMotion(RM)}>
-            <Chicle color="rojo" />
-          </Animated.View>
-        ))}
-        {Array.from({ length: azules }, (_, i) => (
-          <Chicle key={`a${i}`} color="azul" />
-        ))}
-      </View>
-      <View style={styles.base}>
-        <View style={styles.ranuraMaquina} />
-      </View>
-      <Text style={styles.maquinaCuenta}>
-        <Text style={{ color: C_ROJO }}>{rojos} rojos</Text> · <Text style={{ color: C_AZUL }}>{azules} azules</Text>
-      </Text>
-    </View>
-  );
-}
-
-function BarraP({ etiqueta, n, d }: { etiqueta: string; n: number; d: number }) {
-  const avance = useSharedValue(0);
-  useEffect(() => {
-    avance.set(withTiming(n / d, { duration: 600, reduceMotion: RM }));
-  }, [avance, n, d]);
-  const estilo = useAnimatedStyle(() => ({ width: `${avance.get() * 100}%` }));
-  return (
-    <View style={styles.barraBloque}>
-      <Text style={styles.barraEtq}>
-        {etiqueta}: <Text style={{ color: C_ROJO }}>{n}/{d}</Text> = {pct(n, d)}
-      </Text>
-      <View style={styles.barra}>
-        <Animated.View style={[styles.barraRelleno, estilo]} />
-      </View>
-    </View>
-  );
-}
-
-type Camino = 'devolver' | 'comer';
-
-export function EscenaChiclesIntro({ onMeta }: { onMeta: () => void }) {
-  const [sacado, setSacado] = useState(false);
-  const [camino, setCamino] = useState<Camino | null>(null);
-  const [probados, setProbados] = useState<Camino[]>([]);
-  const ambos = probados.length === 2;
-
-  const elegir = (c: Camino) => {
-    setCamino(c);
-    const nuevos = probados.includes(c) ? probados : [...probados, c];
-    setProbados(nuevos);
-    if (nuevos.length === 2 && probados.length < 2) onMeta();
-  };
-
-  const reiniciar = () => {
-    setSacado(false);
-    setCamino(null);
-  };
-
-  const rojos = !sacado || camino === 'devolver' ? 3 : 2;
-
-  return (
-    <Tarjeta logrado={ambos}>
-      <Text style={styles.consigna}>Vas a sacar dos chicles, uno después del otro.</Text>
-      <View style={styles.maquinaFila}>
-        <Maquina rojos={rojos} azules={2} />
-        <View style={styles.mano}>
-          {sacado && camino !== 'devolver' ? (
-            <Animated.View entering={ZoomIn.duration(240).reduceMotion(RM)} style={styles.manoChicle}>
-              <Chicle color="rojo" lado={34} />
-              <Text style={styles.pie}>{camino === 'comer' ? 'Te lo comiste' : 'Salió rojo'}</Text>
-            </Animated.View>
-          ) : (
-            <Text style={styles.pie}>{camino === 'devolver' ? 'Lo devolviste' : 'Tu mano'}</Text>
+    <View style={styles.mapa}>
+      {(['o', 'y'] as const).map((rama) => (
+        <View key={rama} style={styles.mapaCol}>
+          <View style={[styles.mapaCab, { borderColor: rama === 'o' ? C_VIOLET : C_ROJO }]}>
+            <Text style={[styles.mapaCabTxt, { color: rama === 'o' ? C_VIOLET : C_ROJO }]}>{rama === 'o' ? '«o»' : '«y»'}</Text>
+            <Text style={styles.mapaCabSub}>{rama === 'o' ? '¿Pueden pasar juntos?' : '¿Lo 1.º cambia lo 2.º?'}</Text>
+          </View>
+          {CASILLAS.map((c, i) =>
+            c.rama !== rama ? null : (
+              <Pressable
+                key={i}
+                onPress={onElegir ? () => onElegir(i) : undefined}
+                disabled={!onElegir}
+                accessibilityRole={onElegir ? 'button' : 'text'}
+                accessibilityLabel={`Casilla ${c.rama}: ${c.pregunta}${i < hasta ? `, ${c.regla}` : ''}`}
+                style={({ pressed }) => [
+                  styles.casilla,
+                  i < hasta && { borderColor: `${c.color}88`, backgroundColor: `${c.color}14` },
+                  activa === i && styles.casillaActiva,
+                  { transform: [{ scale: pressed ? 0.96 : 1 }] },
+                ]}>
+                <Text style={styles.casillaPregunta}>{c.pregunta}</Text>
+                {i < hasta ? (
+                  <Animated.Text entering={FadeIn.duration(260).reduceMotion(RM)} style={[styles.casillaRegla, { color: c.color }]}>
+                    {c.regla}
+                  </Animated.Text>
+                ) : (
+                  <Text style={styles.casillaVacia}>?</Text>
+                )}
+                {ejemplos && i < hasta && <Text style={styles.casillaEjemplo}>{c.ejemplo}</Text>}
+              </Pressable>
+            ),
           )}
         </View>
+      ))}
+    </View>
+  );
+}
+
+// ─── Caras de dado (intro y paso 1) ──────────────────────────────────────────────────────
+
+const CARAS = [1, 2, 3, 4, 5, 6];
+
+function CaraDado({ n, color, apagada = false, onPress }: { n: number; color?: string; apagada?: boolean; onPress?: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'checkbox' : 'image'}
+      accessibilityState={onPress ? { checked: !!color } : undefined}
+      accessibilityLabel={`Cara ${n}`}
+      style={({ pressed }) => [
+        styles.dado,
+        color ? { borderColor: '#ffffff', backgroundColor: color } : null,
+        apagada && { opacity: 0.25 },
+        { transform: [{ scale: pressed ? 0.92 : 1 }] },
+      ]}>
+      <Text style={[styles.dadoTxt, color ? { color: '#ffffff' } : null]}>{n}</Text>
+    </Pressable>
+  );
+}
+
+// ─── Intro: dos apuestas con un dado ─────────────────────────────────────────────────────
+
+const APUESTAS = [
+  { tag: '«o»', texto: 'Par o mayor que 4', gana: (n: number) => n % 2 === 0 || n > 4, color: C_VIOLET, lectura: 'Basta con cumplir una: 2, 4, 5 y 6.' },
+  { tag: '«y»', texto: 'Par y mayor que 4', gana: (n: number) => n % 2 === 0 && n > 4, color: C_ROJO, lectura: 'Tiene que cumplir las dos: solo el 6.' },
+];
+
+export function EscenaDadoIntro({ onMeta }: { onMeta: () => void }) {
+  const [prediccion, setPrediccion] = useState<number | null>(null);
+  const [vista, setVista] = useState<number | null>(null);
+  const [vistas, setVistas] = useState<number[]>([]);
+  const ambas = vistas.length === 2;
+  const apuesta = vista === null ? null : APUESTAS[vista];
+
+  const ver = (i: number) => {
+    setVista(i);
+    const nuevas = vistas.includes(i) ? vistas : [...vistas, i];
+    setVistas(nuevas);
+    if (nuevas.length === 2 && vistas.length < 2) onMeta();
+  };
+
+  return (
+    <Tarjeta logrado={ambas}>
+      <Text style={styles.pie}>Lanzas un dado. Hay dos apuestas.</Text>
+      <View style={styles.dados}>
+        {CARAS.map((n) => (
+          <CaraDado key={n} n={n} color={apuesta && apuesta.gana(n) ? apuesta.color : undefined} apagada={!!apuesta && !apuesta.gana(n)} />
+        ))}
       </View>
 
-      {!sacado ? (
-        <BotonMarca texto="Sacar el primer chicle" icono="hand-left" onPress={() => setSacado(true)} />
-      ) : camino === null ? (
+      {prediccion === null ? (
         <View style={styles.bloque}>
-          <Text style={styles.consigna}>Salió rojo. ¿Qué haces con él?</Text>
-          <Segmentado opciones={['Devolverlo', 'Comérmelo']} elegida={null} onElegir={(i) => elegir(i === 0 ? 'devolver' : 'comer')} color={C_VIOLET} />
+          <Text style={styles.consigna}>¿Qué apuesta gana más seguido?</Text>
+          <Segmentado opciones={APUESTAS.map((a) => a.texto)} elegida={null} onElegir={setPrediccion} color={C_VIOLET} vertical />
         </View>
       ) : (
         <Animated.View entering={FadeIn.duration(260).reduceMotion(RM)} style={styles.bloque}>
-          <BarraP etiqueta="Que el segundo sea rojo" n={rojos} d={rojos + 2} />
-          {ambos ? (
-            <Text style={styles.aviso}>Devuelto: 3/5 = 60%. Comido: 2/4 = 50%. Lo que pasa con el primero cambia al segundo.</Text>
-          ) : (
-            <BotonMarca texto="Probar el otro camino" icono="refresh" onPress={reiniciar} />
+          <Text style={styles.consigna}>Toca cada apuesta para ver con qué caras gana.</Text>
+          <Segmentado opciones={APUESTAS.map((a) => `${a.tag} ${a.texto}`)} elegida={vista} onElegir={ver} color={C_VIOLET} vertical />
+          {apuesta && (
+            <Text style={styles.aviso}>
+              Gana con {CARAS.filter(apuesta.gana).length} de 6. {apuesta.lectura}
+            </Text>
+          )}
+          {ambas && (
+            <>
+              <Resultado
+                texto={`${prediccion === 0 ? 'Acertaste.' : 'Era al revés.'} «O» gana con 4 caras y «y» solo con 1. Cada palabra tiene su regla, y cada regla tiene dos casos: este mapa se llena en los próximos pasos.`}
+              />
+              <MapaReglas hasta={0} />
+            </>
           )}
         </Animated.View>
       )}
@@ -146,137 +185,168 @@ export function EscenaChiclesIntro({ onMeta }: { onMeta: () => void }) {
   );
 }
 
-// ─── Paso 1: ¿sumo o multiplico? (mazo de tarjetas que se deslizan) ──────────────────────
+// ─── Paso 1: «o» sin nada en común (dado: 1 o 6) ─────────────────────────────────────────
 
-type Buzon = 'o' | 'y';
-const ENUNCIADOS: { texto: string; buzon: Buzon; pista: string }[] = [
-  { texto: 'Sacar un as o un corazón de un naipe', buzon: 'o', pista: '«As o corazón»: sirve cualquiera de los dos. Es una «o»: se suma.' },
-  { texto: 'Lanzar un dado dos veces y obtener 6 las dos veces', buzon: 'y', pista: 'Tienen que pasar las dos cosas: 6 en el primero y 6 en el segundo. Es una «y»: se multiplica.' },
-  { texto: 'Elegir a alguien que juegue fútbol o básquetbol', buzon: 'o', pista: 'Basta con que juegue uno de los dos deportes. Es una «o»: se suma.' },
-  { texto: 'Lanzar dos monedas y que ambas salgan cara', buzon: 'y', pista: '«Ambas» significa la primera y la segunda. Es una «y»: se multiplica.' },
-];
-const UMBRAL = 70;
+const OPCIONES_EXCLUYENTES = ['1/6 + 1/6 = 2/6', '1/6 × 1/6 = 1/36', '1/6'];
 
-export function EscenaSumoMultiplico({ acertado, onError, onCompletado }: PropsEscenaPaso) {
-  const [indice, setIndice] = useState(acertado ? ENUNCIADOS.length : 0);
-  const [hechas, setHechas] = useState<Buzon[]>(acertado ? ENUNCIADOS.map((e) => e.buzon) : []);
-  const tx = useSharedValue(0);
-  const sx = useSharedValue(0);
-  const bloquearScroll = useBloqueoScroll();
-  // Evita clasificar dos veces la misma tarjeta mientras sale volando
-  const saliendo = useSharedValue(false);
+/** Una pregunta por momento: caras → ¿pueden pasar juntos? → cuenta. El mapa aparece al final. */
+export function EscenaDadoO({ acertado, onError, onCompletado }: PropsEscenaPaso) {
+  const [marcadas, setMarcadas] = useState<number[]>(acertado ? [1, 6] : []);
+  const [fase, setFase] = useState<'caras' | 'juntos' | 'cuenta' | 'listo'>(acertado ? 'listo' : 'caras');
 
-  const actual = ENUNCIADOS[indice];
-  const terminado = indice >= ENUNCIADOS.length;
-
-  const clasificar = (b: Buzon) => {
-    if (!actual || saliendo.get()) return;
-    if (b !== actual.buzon) {
-      // La tarjeta vuelve al centro con un pequeño rebote
-      tx.set(withSequence(withTiming(b === 'o' ? -18 : 18, { duration: 90, reduceMotion: RM }), withSpring(0, RESORTE)));
-      return onError(actual.pista);
-    }
-    saliendo.set(true);
-    tx.set(withTiming(b === 'o' ? -420 : 420, { duration: 220, reduceMotion: RM }));
-    setTimeout(() => {
-      saliendo.set(false);
-      tx.set(0);
-      const sig = indice + 1;
-      setHechas((h) => [...h, b]);
-      setIndice(sig);
-      if (sig >= ENUNCIADOS.length) onCompletado();
-    }, 230);
+  const tocar = (n: number) => {
+    if (n !== 1 && n !== 6) return onError(`Con el ${n} no ganas: la apuesta es 1 o 6.`);
+    if (marcadas.includes(n)) return;
+    const nuevas = [...marcadas, n];
+    setMarcadas(nuevas);
+    if (nuevas.length === 2) setFase('juntos');
   };
 
-  const soltar = (dx: number) => {
-    if (dx <= -UMBRAL) clasificar('o');
-    else if (dx >= UMBRAL) clasificar('y');
-    else tx.set(withSpring(0, RESORTE));
+  const juntos = (i: number) => {
+    if (i === 0) return onError('En cada lanzamiento el dado muestra una sola cara: o sale 1, o sale 6, nunca los dos.');
+    setFase('cuenta');
   };
 
-  const pan = Gesture.Pan()
-    .enabled(!terminado)
-    .activeOffsetX([-8, 8])
-    .onBegin((e) => {
-      sx.set(e.absoluteX);
-      scheduleOnRN(bloquearScroll, true);
-    })
-    .onUpdate((e) => tx.set(e.absoluteX - sx.get()))
-    .onEnd((e) => scheduleOnRN(soltar, e.absoluteX - sx.get()))
-    .onFinalize(() => scheduleOnRN(bloquearScroll, false));
-
-  const estiloTarjeta = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.get() }, { rotate: `${tx.get() / 22}deg` }],
-  }));
-  const estiloO = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, -tx.get() / UMBRAL)) }));
-  const estiloY = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, tx.get() / UMBRAL)) }));
+  const responder = (i: number) => {
+    if (i === 1) return onError('Multiplicar es para «y». Aquí basta con que salga una de las dos caras.');
+    if (i === 2) return onError('1/6 cuenta solo el 1. También ganas con el 6.');
+    setFase('listo');
+    onCompletado();
+  };
 
   return (
-    <GestureHandlerRootView style={styles.raiz}>
-      <Tarjeta logrado={terminado}>
-        {!terminado && actual ? (
-          <>
-            <Text style={styles.pie}>
-              Tarjeta {indice + 1} de {ENUNCIADOS.length} · Deslízala hacia su lado o toca un botón.
-            </Text>
-            <View style={styles.mesa}>
-              <View style={[styles.lado, styles.ladoO]}>
-                <Text style={[styles.ladoTxt, { color: C_VIOLET }]}>← «o»{'\n'}sumo</Text>
-              </View>
-              <View style={[styles.lado, styles.ladoY]}>
-                <Text style={[styles.ladoTxt, { color: C_ROJO }]}>«y» →{'\n'}multiplico</Text>
-              </View>
-              {indice + 1 < ENUNCIADOS.length && <View style={styles.tarjetaDebajo} />}
-              <GestureDetector gesture={pan}>
-                <Animated.View key={indice} entering={ZoomIn.duration(200).reduceMotion(RM)} style={[styles.tarjetaMazo, estiloTarjeta]}>
-                  <Animated.View style={[styles.sello, styles.selloO, estiloO]}>
-                    <Text style={[styles.selloTxt, { color: C_VIOLET }]}>SUMO</Text>
-                  </Animated.View>
-                  <Animated.View style={[styles.sello, styles.selloY, estiloY]}>
-                    <Text style={[styles.selloTxt, { color: C_ROJO }]}>MULTIPLICO</Text>
-                  </Animated.View>
-                  <Text style={styles.tarjetaMazoTxt}>{actual.texto}</Text>
-                </Animated.View>
-              </GestureDetector>
+    <Tarjeta logrado={fase === 'listo'}>
+      <View style={styles.letrero}>
+        <Text style={styles.letreroTxt}>
+          Ganas si sale <Text style={{ color: C_VIOLET }}>1 o 6</Text>
+        </Text>
+      </View>
+      <View style={styles.dados}>
+        {CARAS.map((n) => (
+          <CaraDado
+            key={n}
+            n={n}
+            color={marcadas.includes(n) ? C_VIOLET : undefined}
+            apagada={fase !== 'caras' && !marcadas.includes(n)}
+            onPress={fase === 'caras' ? () => tocar(n) : undefined}
+          />
+        ))}
+      </View>
+
+      {fase === 'caras' ? (
+        <Text style={styles.consigna}>Toca las caras con que ganas.</Text>
+      ) : (
+        <Animated.View entering={FadeIn.duration(260).reduceMotion(RM)} style={styles.fichasCaras}>
+          {[1, 6].map((n) => (
+            <View key={n} style={styles.fichaCara}>
+              <Text style={styles.fichaCaraTxt}>Sale {n}</Text>
+              <Text style={styles.fichaCaraP}>1/6</Text>
             </View>
-            <View style={styles.botonesMazo}>
-              <Pressable
-                onPress={() => clasificar('o')}
-                accessibilityRole="button"
-                accessibilityLabel="Es una o: sumo"
-                style={({ pressed }) => [styles.botonMazo, { borderColor: C_VIOLET, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-                <Text style={[styles.botonMazoTxt, { color: C_VIOLET }]}>← «o» sumo</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => clasificar('y')}
-                accessibilityRole="button"
-                accessibilityLabel="Es una y: multiplico"
-                style={({ pressed }) => [styles.botonMazo, { borderColor: C_ROJO, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
-                <Text style={[styles.botonMazoTxt, { color: C_ROJO }]}>«y» multiplico →</Text>
-              </Pressable>
-            </View>
-          </>
-        ) : (
-          <View style={styles.bloque}>
-            {(['o', 'y'] as Buzon[]).map((b) => (
-              <View key={b} style={styles.resumenFila}>
-                <Text style={[styles.resumenTag, { color: b === 'o' ? C_VIOLET : C_ROJO }]}>{b === 'o' ? '«o» sumo' : '«y» multiplico'}</Text>
-                <Text style={styles.resumenTxt}>
-                  {ENUNCIADOS.filter((e, i) => e.buzon === b && hechas[i] === b)
-                    .map((e) => e.texto)
-                    .join(' · ')}
-                </Text>
-              </View>
-            ))}
-            <Resultado texto="«O» (basta con uno) se suma. «Y», «ambas» o «las dos veces» (pasan los dos) se multiplica." />
-          </View>
-        )}
-      </Tarjeta>
-    </GestureHandlerRootView>
+          ))}
+        </Animated.View>
+      )}
+
+      {fase === 'juntos' && (
+        <Animated.View entering={FadeIn.duration(260).reduceMotion(RM)} style={styles.bloque}>
+          <Text style={styles.consigna}>¿Puede el dado mostrar 1 y 6 en el mismo lanzamiento?</Text>
+          <Segmentado opciones={['Sí', 'No']} elegida={null} onElegir={juntos} color={C_VIOLET} />
+        </Animated.View>
+      )}
+
+      {fase === 'cuenta' && (
+        <Animated.View entering={FadeIn.duration(260).reduceMotion(RM)} style={styles.bloque}>
+          <Text style={styles.aviso}>No pueden pasar juntos: ninguna cara se cuenta dos veces.</Text>
+          <Text style={styles.consigna}>¿Cuánto es P(1 o 6)?</Text>
+          <Segmentado opciones={OPCIONES_EXCLUYENTES} elegida={null} onElegir={responder} color={C_VIOLET} vertical />
+        </Animated.View>
+      )}
+
+      {fase === 'listo' && (
+        <>
+          <Resultado texto="P(1 o 6) = 1/6 + 1/6 = 2/6. Si dice «o» y no pueden pasar juntos, solo se suma." />
+          <MapaNuevo hasta={1} />
+        </>
+      )}
+    </Tarjeta>
   );
 }
 
-// ─── Paso 2: regla «o» con un naipe ──────────────────────────────────────────────────────
+/** El mapa como premio: aparece al acertar, con la casilla recién llenada en dorado. */
+function MapaNuevo({ hasta }: { hasta: number }) {
+  return (
+    <Animated.View entering={FadeIn.delay(200).duration(320).reduceMotion(RM)} style={styles.bloque}>
+      <Text style={styles.aviso}>Casilla nueva en tu mapa</Text>
+      <MapaReglas hasta={hasta} activa={hasta - 1} />
+    </Animated.View>
+  );
+}
+
+// ─── Paso 5: llevar cada enunciado a su casilla del mapa ─────────────────────────────────
+
+const ENUNCIADOS: { texto: string; casilla: number; pista: string }[] = [
+  {
+    texto: 'Al lanzar un dado, sacar un 2 o un 5',
+    casilla: 0,
+    pista: 'Dice «o», y ninguna cara es 2 y 5 a la vez: no pueden pasar juntos.',
+  },
+  {
+    texto: 'Sacar un as o un corazón de un naipe',
+    casilla: 1,
+    pista: 'Dice «o», y el as de corazones es las dos cosas: sí pueden pasar juntos.',
+  },
+  {
+    texto: 'Lanzar dos monedas y que ambas salgan cara',
+    casilla: 2,
+    pista: '«Ambas» es una «y». La primera moneda no cambia a la segunda.',
+  },
+  {
+    texto: 'Sacar dos bolitas rojas de una urna sin devolver la primera',
+    casilla: 3,
+    pista: 'Son dos rojas: una «y». Como la primera no vuelve, la urna cambia para la segunda.',
+  },
+  {
+    texto: 'Elegir a alguien que juegue fútbol o básquetbol, si hay quienes juegan los dos',
+    casilla: 1,
+    pista: 'Dice «o», y hay personas que juegan los dos deportes: sí pueden pasar juntos.',
+  },
+];
+
+export function EscenaMapaReglas({ acertado, onError, onCompletado }: PropsEscenaPaso) {
+  const [indice, setIndice] = useState(acertado ? ENUNCIADOS.length : 0);
+  const actual = ENUNCIADOS[indice];
+  const terminado = indice >= ENUNCIADOS.length;
+
+  const elegir = (i: number) => {
+    if (!actual) return;
+    if (i !== actual.casilla) return onError(actual.pista);
+    const sig = indice + 1;
+    setIndice(sig);
+    if (sig >= ENUNCIADOS.length) onCompletado();
+  };
+
+  return (
+    <Tarjeta logrado={terminado}>
+      {!terminado && actual ? (
+        <>
+          <Text style={styles.pie}>
+            Enunciado {indice + 1} de {ENUNCIADOS.length} · Toca su casilla en el mapa.
+          </Text>
+          <Animated.View key={indice} entering={ZoomIn.duration(200).reduceMotion(RM)} style={styles.enunciado}>
+            <Text style={styles.enunciadoTxt}>{actual.texto}</Text>
+          </Animated.View>
+          <MapaReglas hasta={4} onElegir={elegir} />
+        </>
+      ) : (
+        <View style={styles.bloque}>
+          <MapaReglas hasta={4} ejemplos />
+          <Resultado texto="Dos preguntas bastan: ¿dice «o» o «y»? Y después: ¿pueden pasar juntos? o ¿lo primero cambia lo segundo?" />
+        </View>
+      )}
+    </Tarjeta>
+  );
+}
+
+// ─── Naipe de 12 cartas (paso 2) ─────────────────────────────────────────────────────────
 
 const PALOS = [
   { s: '♥', nombre: 'corazones', rojo: true },
@@ -285,12 +355,169 @@ const PALOS = [
 ];
 const VALORES = ['A', '2', 'J', 'Q'];
 const CARTAS = PALOS.flatMap((p) => VALORES.map((v) => ({ id: `${v}${p.s}`, v, palo: p })));
+type Carta = (typeof CARTAS)[number];
 const esFigura = (v: string) => v === 'J' || v === 'Q';
-const sirve = (c: (typeof CARTAS)[number]) => c.palo.s === '♥' || esFigura(c.v);
+const esCorazon = (c: Carta) => c.palo.s === '♥';
+const C_CORAZON = C_VIOLET;
+const C_FIGURA = C_AZUL;
+
+function CartaNaipe({
+  c,
+  marcas = [],
+  apagada = false,
+  onPress,
+}: {
+  c: Carta;
+  /** Colores con que se pintó la carta (una franja por color). */
+  marcas?: string[];
+  apagada?: boolean;
+  onPress?: () => void;
+}) {
+  const tinta = c.palo.rojo ? '#dc2626' : '#0f172a';
+  const doble = marcas.length > 1;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'checkbox' : 'image'}
+      accessibilityState={onPress ? { checked: marcas.length > 0 } : undefined}
+      accessibilityLabel={`${c.v} de ${c.palo.nombre}${doble ? ', pintada dos veces' : ''}`}
+      style={({ pressed }) => [
+        styles.carta,
+        marcas.length === 1 && { borderColor: marcas[0], borderWidth: 3 },
+        doble && styles.cartaDoble,
+        apagada && { opacity: 0.25 },
+        { transform: [{ scale: pressed ? 0.94 : 1 }] },
+      ]}>
+      <Text style={[styles.cartaValor, { color: tinta }]}>{c.v}</Text>
+      <Text style={[styles.cartaPalo, { color: tinta }]}>{c.palo.s}</Text>
+      {marcas.length > 0 && (
+        <View style={styles.cartaFranjas}>
+          {marcas.map((m) => (
+            <View key={m} style={[styles.cartaFranja, { backgroundColor: m }]} />
+          ))}
+        </View>
+      )}
+      {doble && (
+        <View style={styles.cartaX2}>
+          <Text style={styles.cartaX2Txt}>×2</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+// ─── Paso 2: «o» con algo en común (se pinta con dos colores) ────────────────────────────
+
+type FaseO = 'corazones' | 'figuras' | 'contar' | 'restar' | 'listo';
+const OPCIONES_CONTAR = ['10', '8', '6'];
 const OPCIONES_RESTA = ['0', '2', '4'];
 
 export function EscenaNaipeO({ acertado, onError, onCompletado }: PropsEscenaPaso) {
-  const [marcadas, setMarcadas] = useState<string[]>(acertado ? CARTAS.filter(sirve).map((c) => c.id) : []);
+  const [fase, setFase] = useState<FaseO>(acertado ? 'listo' : 'corazones');
+  const [corazones, setCorazones] = useState<string[]>(acertado ? CARTAS.filter(esCorazon).map((c) => c.id) : []);
+  const [figuras, setFiguras] = useState<string[]>(acertado ? CARTAS.filter((c) => esFigura(c.v)).map((c) => c.id) : []);
+  const pintando = fase === 'corazones' || fase === 'figuras';
+
+  const tocar = (id: string) => {
+    const set = fase === 'corazones' ? setCorazones : setFiguras;
+    set((m) => (m.includes(id) ? m.filter((v) => v !== id) : [...m, id]));
+  };
+
+  const comprobar = () => {
+    const corazon = fase === 'corazones';
+    const marcadas = corazon ? corazones : figuras;
+    const cumple = (c: Carta) => (corazon ? esCorazon(c) : esFigura(c.v));
+    const mala = CARTAS.find((c) => marcadas.includes(c.id) && !cumple(c));
+    if (mala) return onError(`El ${mala.v} de ${mala.palo.nombre} no es ${corazon ? 'corazón' : 'figura'}. Tócalo para quitarle el color.`);
+    const faltan = CARTAS.filter((c) => cumple(c) && !marcadas.includes(c.id));
+    if (faltan.length) {
+      return onError(
+        corazon
+          ? 'Faltan corazones: todas las cartas con ♥ cuentan, sean número o figura.'
+          : faltan.some(esCorazon)
+            ? 'Faltan figuras: J♥ y Q♥ también son figuras, aunque ya tengan color. Píntalas otra vez.'
+            : 'Faltan figuras: la J y la Q de picas y de tréboles también cuentan.',
+      );
+    }
+    setFase(corazon ? 'figuras' : 'contar');
+  };
+
+  const contar = (i: number) => {
+    if (i === 0) return onError('Mira las cartas con dos franjas: J♥ y Q♥ las pintaste dos veces, pero cada una es una sola carta.');
+    if (i === 2) return onError('Gana cualquier carta con al menos un color. Cuenta todas las pintadas, una vez cada una.');
+    setFase('restar');
+  };
+
+  const restar = (i: number) => {
+    if (i === 0) return onError('4 + 6 da 10, no 8. Algo se contó dos veces: las cartas con la marca ×2.');
+    if (i === 2) return onError('Solo J♥ y Q♥ tienen dos franjas. Son 2.');
+    setFase('listo');
+    onCompletado();
+  };
+
+  const instruccion =
+    fase === 'corazones'
+      ? { color: C_CORAZON, texto: '1.º Pinta todos los corazones.' }
+      : fase === 'figuras'
+        ? { color: C_FIGURA, texto: '2.º Ahora pinta todas las figuras (J o Q).' }
+        : null;
+
+  return (
+    <Tarjeta logrado={fase === 'listo'}>
+      <Text style={styles.pie}>Ganas si sale corazón o figura. Figura = J o Q.</Text>
+      {instruccion && (
+        <View style={styles.leyenda}>
+          <View style={[styles.leyendaColor, { backgroundColor: instruccion.color }]} />
+          <Text style={styles.consigna}>{instruccion.texto}</Text>
+        </View>
+      )}
+      <View style={styles.naipe}>
+        {CARTAS.map((c) => {
+          const marcas = [...(corazones.includes(c.id) ? [C_CORAZON] : []), ...(figuras.includes(c.id) ? [C_FIGURA] : [])];
+          return <CartaNaipe key={c.id} c={c} marcas={marcas} onPress={pintando ? () => tocar(c.id) : undefined} />;
+        })}
+      </View>
+
+      {pintando ? (
+        <BotonMarca texto={fase === 'corazones' ? 'Listos los corazones' : 'Listas las figuras'} icono="brush" onPress={comprobar} />
+      ) : fase === 'contar' ? (
+        <Animated.View entering={FadeIn.duration(260).reduceMotion(RM)} style={styles.bloque}>
+          <Text style={styles.aviso}>Pintaste 4 corazones y 6 figuras: 4 + 6 = 10 colores.</Text>
+          <Text style={styles.consigna}>¿Cuántas cartas distintas te hacen ganar?</Text>
+          <Segmentado opciones={OPCIONES_CONTAR} elegida={null} onElegir={contar} color={C_VIOLET} />
+        </Animated.View>
+      ) : fase === 'restar' ? (
+        <Animated.View entering={FadeIn.duration(260).reduceMotion(RM)} style={styles.bloque}>
+          <Text style={styles.aviso}>Ganas con 8 cartas: P = 8/12. La regla tiene que dar lo mismo.</Text>
+          <View style={styles.cuenta}>
+            <Text style={styles.cuentaTxt}>4/12 + 6/12 − ?/12 = 8/12</Text>
+          </View>
+          <Text style={styles.consigna}>¿Cuántas cartas se contaron dos veces?</Text>
+          <Segmentado opciones={OPCIONES_RESTA} elegida={null} onElegir={restar} color={C_VIOLET} />
+        </Animated.View>
+      ) : (
+        <>
+          <Resultado texto="P(corazón o figura) = 4/12 + 6/12 − 2/12 = 8/12 = 2/3. J♥ y Q♥ entran en los dos grupos: se suman dos veces y por eso se restan una vez." />
+          <MapaNuevo hasta={2} />
+        </>
+      )}
+    </Tarjeta>
+  );
+}
+
+// ─── Paso 3: «y» sin que lo 1.º cambie lo 2.º (moneda y dado) ───────────────────────────
+
+const LADOS = [
+  { id: 'C', nombre: 'Cara' },
+  { id: 'S', nombre: 'Sello' },
+];
+const CARAS_DADO = [1, 2, 3, 4, 5, 6];
+const PAREJA_OK = (lado: string, n: number) => lado === 'S' && n < 3;
+const OPCIONES_Y = ['1/2 + 2/6 = 5/6', '1/2 × 2/6 = 2/12', '2/6'];
+
+export function EscenaMonedaDado({ acertado, onError, onCompletado }: PropsEscenaPaso) {
+  const [marcadas, setMarcadas] = useState<string[]>(acertado ? ['S1', 'S2'] : []);
   const [contadas, setContadas] = useState(acertado);
   const [logrado, setLogrado] = useState(acertado);
 
@@ -300,90 +527,155 @@ export function EscenaNaipeO({ acertado, onError, onCompletado }: PropsEscenaPas
   };
 
   const comprobar = () => {
-    if (marcadas.length === 0) return onError('Toca las cartas que sean corazón o figura (J o Q).');
-    const mala = CARTAS.find((c) => marcadas.includes(c.id) && !sirve(c));
-    if (mala) return onError(`El ${mala.v} de ${mala.palo.nombre} no es corazón ni figura. Tócalo para quitarlo.`);
-    const faltan = CARTAS.filter((c) => sirve(c) && !marcadas.includes(c.id));
-    if (faltan.some((c) => c.palo.s !== '♥')) return onError('Faltan figuras de otros palos: la J y la Q de picas y de tréboles también sirven.');
-    if (faltan.length) return onError('Faltan corazones: el A y el 2 de corazones también sirven, aunque no sean figuras.');
+    if (marcadas.length === 0) return onError('Toca las casillas donde sale sello y, a la vez, un número menor que 3.');
+    const conCara = marcadas.find((m) => m[0] === 'C');
+    if (conCara) return onError(`En ${conCara} salió cara. La apuesta pide sello y número menor que 3: las dos cosas.`);
+    const grande = marcadas.find((m) => Number(m.slice(1)) >= 3);
+    if (grande) return onError(`${grande} tiene sello, pero ${grande.slice(1)} no es menor que 3.`);
+    if (marcadas.length < 2) return onError('Falta una: los números menores que 3 son el 1 y el 2.');
     setContadas(true);
   };
 
   const responder = (i: number) => {
     if (logrado) return;
-    if (i === 0) return onError('Mira las cartas con borde dorado: son corazón y figura a la vez, y están en el 4 y también en el 6.');
-    if (i === 2) return onError('Solo J♥ y Q♥ son corazón y figura a la vez. Son 2.');
+    if (i === 0) return onError('Sumar da 5/6, mucho más que 2/12. Una «y» da menos que cada parte: se multiplica.');
+    if (i === 2) return onError('2/6 es solo el dado. Falta la moneda: sello es 1/2.');
     setLogrado(true);
     onCompletado();
   };
 
   return (
     <Tarjeta logrado={logrado}>
-      <Text style={styles.pie}>Naipe de 12 cartas. Sacas una al azar. Figura = J o Q.</Text>
-      <View style={styles.naipe}>
-        {CARTAS.map((c) => {
-          const sel = marcadas.includes(c.id);
-          const doble = contadas && c.palo.s === '♥' && esFigura(c.v);
-          return (
-            <Pressable
-              key={c.id}
-              onPress={() => tocar(c.id)}
-              disabled={contadas}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: sel }}
-              accessibilityLabel={`${c.v} de ${c.palo.nombre}`}
-              style={({ pressed }) => [styles.carta, sel && styles.cartaSel, doble && styles.cartaDoble, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
-              <Text style={[styles.cartaValor, { color: c.palo.rojo ? '#dc2626' : '#0f172a' }]}>{c.v}</Text>
-              <Text style={[styles.cartaPalo, { color: c.palo.rojo ? '#dc2626' : '#0f172a' }]}>{c.palo.s}</Text>
-              {sel && (
-                <View style={styles.cartaCheck}>
-                  <Text style={styles.cartaCheckTxt}>✓</Text>
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
+      <Text style={styles.pie}>Lanzas una moneda y un dado. Cada casilla es un resultado posible.</Text>
+      <View style={styles.tablaMD}>
+        <View style={styles.filaMD}>
+          <View style={styles.cabMD} />
+          {CARAS_DADO.map((n) => (
+            <Text key={n} style={styles.cabDado}>
+              {n}
+            </Text>
+          ))}
+        </View>
+        {LADOS.map((l) => (
+          <View key={l.id} style={styles.filaMD}>
+            <Text style={[styles.cabMD, styles.cabMDTxt]}>{l.nombre}</Text>
+            {CARAS_DADO.map((n) => {
+              const id = `${l.id}${n}`;
+              const sel = marcadas.includes(id);
+              return (
+                <Pressable
+                  key={id}
+                  onPress={() => tocar(id)}
+                  disabled={contadas}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: sel }}
+                  accessibilityLabel={`${l.nombre} y ${n}`}
+                  style={({ pressed }) => [
+                    styles.celdaMD,
+                    sel && styles.celdaMDSel,
+                    contadas && !PAREJA_OK(l.id, n) && { opacity: 0.35 },
+                    { transform: [{ scale: pressed ? 0.92 : 1 }] },
+                  ]}>
+                  <Text style={[styles.celdaMDTxt, sel && { color: '#ffffff' }]}>{id}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
 
       {!contadas ? (
         <>
-          <Text style={styles.pie}>Marcadas: {marcadas.length} de 12</Text>
-          <BotonMarca texto="Comprobar cartas" icono="checkmark-done" onPress={comprobar} />
+          <Text style={styles.consigna}>Marca las casillas de «sello y menor que 3».</Text>
+          <BotonMarca texto="Comprobar casillas" icono="checkmark-done" onPress={comprobar} />
         </>
       ) : logrado ? (
-        <Resultado texto="P(corazón o figura) = 4/12 + 6/12 − 2/12 = 8/12 = 2/3. Las cartas que cumplen las dos se restan una vez." />
+        <>
+          <Resultado texto="Contando: 2 de 12. Multiplicando: 1/2 × 2/6 = 2/12. Da lo mismo porque 2 lados × 6 números = 12 casillas: multiplicar es contar parejas sin dibujarlas." />
+          <MapaNuevo hasta={3} />
+        </>
       ) : (
         <Animated.View entering={FadeIn.duration(260).reduceMotion(RM)} style={styles.bloque}>
-          <Text style={styles.aviso}>Sirven 8 cartas. Hay 4 corazones y 6 figuras, pero 4 + 6 = 10.</Text>
-          <View style={styles.cuenta}>
-            <Text style={styles.cuentaTxt}>4/12 + 6/12 − ?/12 = 8/12</Text>
-          </View>
-          <Text style={styles.consigna}>¿Cuántas cartas se cuentan dos veces?</Text>
-          <Segmentado opciones={OPCIONES_RESTA} elegida={null} onElegir={responder} color={C_VIOLET} />
+          <Text style={styles.aviso}>Ganas con 2 de 12 casillas: P = 2/12. ¿Se puede calcular sin la tabla?</Text>
+          <Text style={styles.consigna}>P(sello) = 1/2 y P(menor que 3) = 2/6. ¿Qué cuenta da 2/12?</Text>
+          <Segmentado opciones={OPCIONES_Y} elegida={null} onElegir={responder} color={C_VIOLET} vertical />
         </Animated.View>
       )}
     </Tarjeta>
   );
 }
 
-// ─── Árbol de dos extracciones (pasos 3 y 4) ─────────────────────────────────────────────
+// ─── Urna viva: muestra lo que hay al momento de la rama elegida ─────────────────────────
 
-type Rama = 'R' | 'A' | 'RR' | 'RA' | 'AR' | 'AA';
+const nombreBolita = (l: string) => (l === 'R' ? 'roja' : 'azul');
+
+export function Urna({ rama, conReposicion }: { rama: Rama | null; conReposicion: boolean }) {
+  // En una rama del 2.º nivel, la primera letra es la bolita que ya salió
+  const primera = rama && rama.length === 2 ? rama[0] : null;
+  const fuera = primera && !conReposicion ? primera : null;
+  const rojas = 3 - (fuera === 'R' ? 1 : 0);
+  const azules = 2 - (fuera === 'A' ? 1 : 0);
+  const estado = `${primera ?? '0'}${fuera ?? ''}`;
+  const quedan = `${rojas} ${rojas === 1 ? 'roja' : 'rojas'} y ${azules} ${azules === 1 ? 'azul' : 'azules'} de ${rojas + azules}`;
+  const texto = !primera
+    ? 'Para la 1.ª bolita: 3 rojas y 2 azules, 5 en total.'
+    : conReposicion
+      ? `Salió ${nombreBolita(primera)} y la devolviste: quedan ${quedan}.`
+      : `Salió ${nombreBolita(primera)} y quedó afuera: quedan ${quedan}.`;
+
+  return (
+    <View style={styles.urnaBloque} accessibilityLabel={texto}>
+      <Text style={styles.pie}>Urna · {conReposicion ? 'con reposición' : 'sin reposición'}</Text>
+      <View style={styles.urnaFila}>
+        <View style={[styles.urna, styles.urnaBorde]}>
+          {Array.from({ length: rojas }, (_, i) => (
+            <Animated.View key={`r${i}${estado}`} entering={ZoomIn.duration(200).reduceMotion(RM)}>
+              <Bolita color="rojo" lado={24} />
+            </Animated.View>
+          ))}
+          {Array.from({ length: azules }, (_, i) => (
+            <Animated.View key={`a${i}${estado}`} entering={ZoomIn.duration(200).reduceMotion(RM)}>
+              <Bolita color="azul" lado={24} />
+            </Animated.View>
+          ))}
+        </View>
+        <View style={styles.afuera}>
+          <Text style={styles.afueraEtq}>{conReposicion ? 'Se devuelve' : 'Afuera'}</Text>
+          {primera ? (
+            <Animated.View key={estado} entering={FadeIn.duration(220).reduceMotion(RM)} style={styles.afueraBolita}>
+              <View style={fuera ? undefined : { opacity: 0.45 }}>
+                <Bolita color={primera === 'R' ? 'rojo' : 'azul'} lado={24} />
+              </View>
+              <Text style={styles.afueraTxt}>{fuera ? '✕' : '↺'}</Text>
+            </Animated.View>
+          ) : (
+            <Text style={styles.afueraTxt}>—</Text>
+          )}
+        </View>
+      </View>
+      <Text style={styles.urnaTxt}>{texto}</Text>
+    </View>
+  );
+}
+
+// ─── Árbol de dos extracciones (paso 4) ──────────────────────────────────────────────────
+
+export type Rama = 'R' | 'A' | 'RR' | 'RA' | 'AR' | 'AA';
 const NIVEL1: Rama[] = ['R', 'A'];
 const HOJAS: Rama[] = ['RR', 'RA', 'AR', 'AA'];
 const ALTO_ARBOL = 256;
 
 const colorDe = (letra: string) => (letra === 'R' ? C_ROJO : C_AZUL);
 
-function NodoChicle({ x, y, letra }: { x: number; y: number; letra: string }) {
+function NodoBolita({ x, y, letra }: { x: number; y: number; letra: string }) {
   return (
     <View style={[styles.nodo, { left: x - 13, top: y - 13 }]}>
-      <Chicle color={letra === 'R' ? 'rojo' : 'azul'} lado={24} />
+      <Bolita color={letra === 'R' ? 'rojo' : 'azul'} lado={24} />
     </View>
   );
 }
 
-function ArbolChicles({
+export function ArbolUrna({
   valores,
   editables,
   seleccion,
@@ -449,14 +741,14 @@ function ArbolChicles({
             ))}
           </Svg>
           <View style={[styles.raizArbol, { left: W / 2 - 34, top: y0 - 12 }]}>
-            <Text style={styles.raizTxt}>1.º chicle</Text>
+            <Text style={styles.raizTxt}>1.ª bolita</Text>
           </View>
           {NIVEL1.map((r) => (
-            <NodoChicle key={`n${r}`} x={x1[r as 'R' | 'A']} y={y1} letra={r} />
+            <NodoBolita key={`n${r}`} x={x1[r as 'R' | 'A']} y={y1} letra={r} />
           ))}
           {HOJAS.map((h) => (
             <View key={`h${h}`} style={{ position: 'absolute', left: (x2[h] ?? 0) - 24, top: y2 - 13, width: 48, alignItems: 'center' }}>
-              <Chicle color={h[1] === 'R' ? 'rojo' : 'azul'} lado={24} />
+              <Bolita color={h[1] === 'R' ? 'rojo' : 'azul'} lado={24} />
               <Text style={[styles.hojaTxt, caminos.includes(h) && { color: '#ffffff' }]}>
                 <Text style={{ color: colorDe(h[0] ?? 'R') }}>{h[0]}</Text>
                 <Text style={{ color: colorDe(h[1] ?? 'R') }}>{h[1]}</Text>
@@ -539,7 +831,7 @@ function EscenaArbol({
     const mala = editables.find((r) => valores[r] !== esperados[r]);
     if (mala) {
       setSeleccion(mala);
-      return onError(pistasRama[mala] ?? 'Revisa esa rama: cuenta los chicles que hay en la máquina en ese momento.');
+      return onError(pistasRama[mala] ?? 'Revisa esa rama: mira la urna de arriba y cuenta las bolitas que hay en ese momento.');
     }
     setRamasOk(true);
   };
@@ -554,13 +846,8 @@ function EscenaArbol({
 
   return (
     <Tarjeta logrado={logrado}>
-      <View style={styles.maquinaChica}>
-        <Text style={styles.pie}>
-          Máquina: <Text style={{ color: C_ROJO }}>3 rojos</Text> y <Text style={{ color: C_AZUL }}>2 azules</Text> ·{' '}
-          <Text style={{ color: '#ffffff' }}>{conReposicion ? 'devuelves el 1.º' : 'te comes el 1.º'}</Text>
-        </Text>
-      </View>
-      <ArbolChicles valores={valores} editables={ramasOk ? [] : editables} seleccion={ramasOk ? null : seleccion} onTocar={setSeleccion} caminos={caminos} />
+      <Urna rama={ramasOk ? (caminos[0] ?? null) : seleccion} conReposicion={conReposicion} />
+      <ArbolUrna valores={valores} editables={ramasOk ? [] : editables} seleccion={ramasOk ? null : seleccion} onTocar={setSeleccion} caminos={caminos} />
 
       {!ramasOk ? (
         <>
@@ -569,7 +856,10 @@ function EscenaArbol({
           <BotonMarca texto="Comprobar ramas" icono="git-branch" onPress={comprobar} />
         </>
       ) : logrado ? (
-        <Resultado texto={preguntas[preguntas.length - 1]?.ok ?? ''} />
+        <>
+          <Resultado texto={preguntas[preguntas.length - 1]?.ok ?? ''} />
+          <MapaNuevo hasta={4} />
+        </>
       ) : (
         <Animated.View key={pregunta} entering={FadeIn.duration(260).reduceMotion(RM)} style={styles.bloque}>
           {pregunta > 0 && <Text style={styles.aviso}>{preguntas[pregunta - 1]?.ok}</Text>}
@@ -581,76 +871,27 @@ function EscenaArbol({
   );
 }
 
-// ─── Paso 3: árbol con reposición ────────────────────────────────────────────────────────
-
-const CON_FIJOS: Partial<Record<Rama, string>> = { AR: '3/5', AA: '2/5' };
-const CON_ESPERADOS: Partial<Record<Rama, string>> = { R: '3/5', A: '2/5', RR: '3/5', RA: '2/5' };
-const CON_PISTAS: Partial<Record<Rama, string>> = {
-  R: 'Primer chicle rojo: hay 3 rojos entre 5 chicles.',
-  A: 'Primer chicle azul: hay 2 azules entre 5 chicles.',
-  RR: 'Devolviste el rojo: la máquina vuelve a tener 3 rojos de 5. La rama no cambia.',
-  RA: 'Devolviste el rojo: siguen 2 azules de 5. La rama no cambia.',
-};
-const CON_PREGUNTAS: Pregunta[] = [
-  {
-    texto: 'Sigue el camino marcado. ¿Cuánto vale P(rojo y rojo)?',
-    caminos: ['RR'],
-    opciones: ['3/5 + 3/5 = 6/5', '3/5 × 3/5 = 9/25', '3/5'],
-    correcta: 1,
-    pistas: {
-      0: 'En un camino del árbol las ramas se multiplican. Además, 6/5 es más que 1.',
-      2: '3/5 es solo la primera rama. El camino tiene dos ramas: multiplícalas.',
-    },
-    ok: 'P(rojo y rojo) = 3/5 × 3/5 = 9/25. Con reposición, las ramas del 2.º nivel repiten las del 1.º.',
-  },
-];
-
-export function EscenaArbolConReposicion(props: PropsEscenaPaso) {
-  return (
-    <EscenaArbol
-      {...props}
-      conReposicion
-      fijos={CON_FIJOS}
-      esperados={CON_ESPERADOS}
-      pistasRama={CON_PISTAS}
-      fracciones={['3/5', '2/5', '2/4', '3/4']}
-      preguntas={CON_PREGUNTAS}
-    />
-  );
-}
-
 // ─── Paso 4: árbol sin reposición ────────────────────────────────────────────────────────
 
 const SIN_FIJOS: Partial<Record<Rama, string>> = { R: '3/5', A: '2/5' };
 const SIN_ESPERADOS: Partial<Record<Rama, string>> = { RR: '2/4', RA: '2/4', AR: '3/4', AA: '1/4' };
 const SIN_PISTAS: Partial<Record<Rama, string>> = {
-  RR: 'Te comiste un rojo: quedan 4 chicles y solo 2 rojos.',
-  RA: 'Te comiste un rojo: quedan 4 chicles, y los 2 azules siguen ahí.',
-  AR: 'Te comiste un azul: quedan 4 chicles, y los 3 rojos siguen ahí.',
-  AA: 'Te comiste un azul: quedan 4 chicles y solo 1 azul.',
+  RR: 'La roja quedó afuera: en la urna quedan 4 bolitas y solo 2 rojas.',
+  RA: 'La roja quedó afuera: quedan 4 bolitas, y las 2 azules siguen ahí.',
+  AR: 'La azul quedó afuera: quedan 4 bolitas, y las 3 rojas siguen ahí.',
+  AA: 'La azul quedó afuera: quedan 4 bolitas y solo 1 azul.',
 };
 const SIN_PREGUNTAS: Pregunta[] = [
   {
-    texto: 'Sigue el camino marcado. ¿Cuánto vale P(rojo y rojo)?',
+    texto: 'Si devolvieras la primera, sería 3/5 × 3/5. Sin devolverla, sigue el camino marcado: ¿cuánto vale P(rojo y rojo)?',
     caminos: ['RR'],
     opciones: ['3/5 × 3/5 = 9/25', '3/5 × 2/4 = 3/10', '3/5 + 2/4 = 11/10'],
     correcta: 1,
     pistas: {
-      0: 'Esa es la rama con reposición. Aquí la segunda rama del camino es 2/4.',
+      0: 'Eso sería devolviendo la bolita. Aquí la primera no vuelve: la segunda rama del camino es 2/4.',
       2: 'En un camino las ramas se multiplican. 11/10 es más que 1.',
     },
-    ok: 'P(rojo y rojo) = 3/5 × 2/4 = 3/10.',
-  },
-  {
-    texto: '¿Y la probabilidad de sacar uno de cada color? Hay dos caminos marcados.',
-    caminos: ['RA', 'AR'],
-    opciones: ['3/5 × 2/4 = 3/10', '3/5 × 2/4 + 2/5 × 3/4 = 3/5', '2/4 + 3/4 = 5/4'],
-    correcta: 1,
-    pistas: {
-      0: 'Ese es solo el camino rojo-azul. También sirve azul-rojo: calcula los dos y súmalos («o»).',
-      2: 'Cada camino se multiplica primero; después se suman los caminos.',
-    },
-    ok: 'Distinto color = RA o AR: 3/10 + 3/10 = 6/10 = 3/5. Cada camino se multiplica («y») y los caminos se suman («o»).',
+    ok: 'P(rojo y rojo) = 3/5 × 2/4 = 3/10. Sin reposición, la 2.ª rama cuenta lo que queda en la urna.',
   },
 ];
 
@@ -668,40 +909,12 @@ export function EscenaArbolSinReposicion(props: PropsEscenaPaso) {
   );
 }
 
-// ─── Gráfico animado de cierre ───────────────────────────────────────────────────────────
-
-const REGLAS_CIERRE = [
-  { tag: '«o»', formula: 'P(A) + P(B) − P(A y B): 4/12 + 6/12 − 2/12', color: C_VIOLET },
-  { tag: 'Excluyentes', formula: 'Si no comparten nada, solo se suma', color: C_AZUL },
-  { tag: '«y» en árbol', formula: 'Multiplica las ramas del camino: 3/5 × 3/5', color: C_ROJO },
-  { tag: 'Sin reposición', formula: 'La 2.ª rama cambia: 3/5 × 2/4 = 3/10', color: C_OK },
-  { tag: 'Varios caminos', formula: 'Suma los caminos: RA + AR = 3/5', color: C_ORO },
-];
+// ─── Gráfico de cierre: el mapa completo ─────────────────────────────────────────────────
 
 export function GraficoReglasProbabilidad() {
-  const [visibles, setVisibles] = useState(1);
-
-  useEffect(() => {
-    const ts = REGLAS_CIERRE.slice(1).map((_, i) => setTimeout(() => setVisibles(i + 2), 240 * (i + 1)));
-    return () => ts.forEach(clearTimeout);
-  }, []);
-
   return (
     <View style={styles.cierreWrap}>
-      <View style={styles.cierreHero}>
-        <Text style={styles.cierreTitulo}>Lee la palabra clave del enunciado</Text>
-        <Text style={styles.cierreFormula}>«o» suma · «y» multiplica</Text>
-      </View>
-      <View style={styles.cierreLista}>
-        {REGLAS_CIERRE.map((r, i) => (
-          <View key={r.tag} style={[styles.cierreFila, { opacity: visibles > i ? 1 : 0.25 }]}>
-            <View style={[styles.cierreBadge, { borderColor: `${r.color}66`, backgroundColor: `${r.color}18` }]}>
-              <Text style={[styles.cierreBadgeTxt, { color: r.color }]}>{r.tag}</Text>
-            </View>
-            <Text style={styles.cierreReglaTxt}>{r.formula}</Text>
-          </View>
-        ))}
-      </View>
+      <MapaReglas hasta={4} ejemplos />
     </View>
   );
 }
@@ -713,96 +926,48 @@ const styles = StyleSheet.create({
   aviso: { color: '#fde68a', fontSize: 13, fontWeight: '800', textAlign: 'center' },
   lienzo: { width: '100%', borderRadius: 16, backgroundColor: LIENZO, overflow: 'hidden' },
 
-  maquinaFila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
-  maquina: { alignItems: 'center', gap: 4 },
-  globo: {
-    width: 118,
-    height: 104,
-    borderRadius: 52,
+  urnaBloque: { gap: 6 },
+  urnaFila: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 14 },
+  // Boca de la urna: un borde superior grueso y más claro que los costados
+  urnaBorde: { borderTopWidth: 5, borderTopColor: '#cbd5e1', borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  urna: {
+    width: 150,
+    minHeight: 64,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
     borderWidth: 2,
+    borderTopWidth: 0,
     borderColor: '#94a3b8',
+    borderBottomLeftRadius: 40,
+    borderBottomRightRadius: 40,
     backgroundColor: 'rgba(148,163,184,0.08)',
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'center',
     alignContent: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    padding: 12,
+    gap: 5,
   },
-  base: {
+  afuera: {
     width: 84,
-    height: 34,
-    marginTop: -6,
-    borderRadius: 8,
-    backgroundColor: '#be123c',
-    borderBottomWidth: 4,
-    borderBottomColor: '#881337',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ranuraMaquina: { width: 26, height: 10, borderRadius: 4, backgroundColor: '#1e293b' },
-  maquinaCuenta: { fontSize: 12.5, fontWeight: '800' },
-  maquinaChica: { alignItems: 'center' },
-  chicle: { borderWidth: 1.5, borderBottomWidth: 3 },
-  chicleRojo: { backgroundColor: '#ef4444', borderColor: '#fca5a5', borderBottomColor: '#991b1b' },
-  chicleAzul: { backgroundColor: '#3b82f6', borderColor: '#93c5fd', borderBottomColor: '#1e3a8a' },
-  chicleBrillo: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.6)', marginTop: 3, marginLeft: 4 },
-  mano: {
-    width: 112,
-    minHeight: 90,
-    borderRadius: 14,
+    minHeight: 64,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: '#334155',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
+    gap: 4,
+    padding: 4,
   },
-  manoChicle: { alignItems: 'center', gap: 6 },
-  barraBloque: { gap: 4 },
-  barraEtq: { color: '#e2e8f0', fontSize: 13.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  barra: { height: 14, borderRadius: 7, backgroundColor: '#1e293b', overflow: 'hidden' },
-  barraRelleno: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 7, backgroundColor: C_ROJO },
+  afueraEtq: { color: colors.textSecondary, fontSize: 11, fontWeight: '800' },
+  afueraBolita: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  afueraTxt: { color: '#fde68a', fontSize: 15, fontWeight: '900' },
+  urnaTxt: { color: '#fde68a', fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  bolita: { borderWidth: 1.5, borderBottomWidth: 3 },
+  bolitaRojo: { backgroundColor: '#ef4444', borderColor: '#fca5a5', borderBottomColor: '#991b1b' },
+  bolitaAzul: { backgroundColor: '#3b82f6', borderColor: '#93c5fd', borderBottomColor: '#1e3a8a' },
+  bolitaBrillo: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.6)', marginTop: 3, marginLeft: 4 },
 
-  raiz: { width: '100%' },
-  mesa: { height: 200, justifyContent: 'center', alignItems: 'center' },
-  lado: { position: 'absolute', top: 0, bottom: 0, width: '23%', borderRadius: 14, justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed' },
-  ladoO: { left: 0, borderColor: 'rgba(167,139,250,0.45)', backgroundColor: 'rgba(139,92,246,0.08)', alignItems: 'flex-start', paddingLeft: 8 },
-  ladoY: { right: 0, borderColor: 'rgba(248,113,113,0.45)', backgroundColor: 'rgba(248,113,113,0.08)', alignItems: 'flex-end', paddingRight: 8 },
-  ladoTxt: { fontSize: 12, fontWeight: '900' },
-  tarjetaDebajo: {
-    position: 'absolute',
-    width: '52%',
-    height: 150,
-    borderRadius: 16,
-    backgroundColor: '#1e293b',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    transform: [{ rotate: '3deg' }, { translateY: 6 }],
-  },
-  tarjetaMazo: {
-    width: '52%',
-    height: 150,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: '#273449',
-    borderWidth: 1.5,
-    borderColor: '#64748b',
-    borderBottomWidth: 5,
-    borderBottomColor: '#0f172a',
-    justifyContent: 'center',
-  },
-  tarjetaMazoTxt: { color: '#f8fafc', fontSize: 16, fontWeight: '900', textAlign: 'center', lineHeight: 22 },
-  sello: { position: 'absolute', top: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 2 },
-  selloO: { left: 8, borderColor: C_VIOLET },
-  selloY: { right: 8, borderColor: C_ROJO },
-  selloTxt: { fontSize: 11, fontWeight: '900', letterSpacing: 1 },
-  botonesMazo: { flexDirection: 'row', gap: 8 },
-  botonMazo: { flex: 1, minHeight: 50, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: LIENZO },
-  botonMazoTxt: { fontSize: 14.5, fontWeight: '900' },
-  resumenFila: { padding: 10, borderRadius: 12, backgroundColor: LIENZO, gap: 4 },
-  resumenTag: { fontSize: 13, fontWeight: '900' },
-  resumenTxt: { color: '#e2e8f0', fontSize: 12.5, fontWeight: '700' },
 
   naipe: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   carta: {
@@ -815,22 +980,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cartaSel: { borderColor: C_VIOLET, borderWidth: 3, backgroundColor: '#ede9fe' },
   cartaDoble: { borderColor: C_ORO, borderWidth: 4 },
+  cartaFranjas: { position: 'absolute', left: 4, right: 4, bottom: 4, height: 7, flexDirection: 'row', gap: 2 },
+  cartaFranja: { flex: 1, borderRadius: 3 },
+  cartaX2: { position: 'absolute', top: -8, right: -8, paddingHorizontal: 5, height: 20, borderRadius: 10, backgroundColor: C_ORO, alignItems: 'center', justifyContent: 'center' },
+  cartaX2Txt: { color: '#0f172a', fontSize: 11, fontWeight: '900' },
+  leyenda: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  leyendaColor: { width: 16, height: 16, borderRadius: 5 },
+
+  tablaMD: { gap: 6, padding: 8, borderRadius: 14, backgroundColor: LIENZO },
+  filaMD: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  cabMD: { width: 50 },
+  cabMDTxt: { color: '#e2e8f0', fontSize: 12.5, fontWeight: '900' },
+  cabDado: { flex: 1, color: colors.textSecondary, fontSize: 13, fontWeight: '900', textAlign: 'center' },
+  celdaMD: { flex: 1, height: 42, borderRadius: 9, borderWidth: 1.5, borderColor: '#475569', backgroundColor: '#171F33', alignItems: 'center', justifyContent: 'center' },
+  celdaMDSel: { borderColor: C_VIOLET, borderWidth: 2.5, backgroundColor: '#3b2a6b' },
+  celdaMDTxt: { color: '#cbd5e1', fontSize: 13, fontWeight: '900' },
   cartaValor: { fontSize: 22, fontWeight: '900' },
   cartaPalo: { fontSize: 20, fontWeight: '900', marginTop: -2 },
-  cartaCheck: {
-    position: 'absolute',
-    top: -7,
-    right: -7,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: C_VIOLET,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cartaCheckTxt: { color: '#ffffff', fontSize: 12, fontWeight: '900' },
   cuenta: { padding: 10, borderRadius: 12, backgroundColor: LIENZO, alignItems: 'center' },
   cuentaTxt: { color: '#f8fafc', fontSize: 17, fontWeight: '900' },
 
@@ -854,6 +1021,29 @@ const styles = StyleSheet.create({
   ranuraCamino: { backgroundColor: '#3b2a6b', borderColor: C_VIOLET },
   ranuraTxt: { color: '#f8fafc', fontSize: 13.5, fontWeight: '900' },
   paleta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  letrero: {
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: `${C_VIOLET}88`,
+    backgroundColor: LIENZO,
+  },
+  letreroTxt: { color: '#f8fafc', fontSize: 20, fontWeight: '900', textAlign: 'center' },
+  fichasCaras: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  fichaCara: {
+    minWidth: 92,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: `${C_VIOLET}88`,
+    backgroundColor: `${C_VIOLET}14`,
+    alignItems: 'center',
+  },
+  fichaCaraTxt: { color: '#cbd5e1', fontSize: 12, fontWeight: '800' },
+  fichaCaraP: { color: C_VIOLET, fontSize: 18, fontWeight: '900' },
   ficha: {
     minWidth: 58,
     height: 42,
@@ -870,29 +1060,52 @@ const styles = StyleSheet.create({
   fichaTxt: { color: '#f8fafc', fontSize: 16, fontWeight: '900' },
 
   cierreWrap: { width: '100%', gap: 10 },
-  cierreHero: {
+
+  mapa: { flexDirection: 'row', gap: 8 },
+  mapaCol: { flex: 1, gap: 6 },
+  mapaCab: { paddingVertical: 5, paddingHorizontal: 6, borderRadius: 10, borderWidth: 1.5, backgroundColor: LIENZO, alignItems: 'center' },
+  mapaCabTxt: { fontSize: 15, fontWeight: '900' },
+  mapaCabSub: { color: colors.textSecondary, fontSize: 11, fontWeight: '800', textAlign: 'center' },
+  casilla: {
+    minHeight: 58,
+    padding: 7,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#334155',
+    backgroundColor: '#171F33',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  casillaActiva: { borderColor: C_ORO, borderWidth: 2.5 },
+  casillaPregunta: { color: '#cbd5e1', fontSize: 11, fontWeight: '800', textAlign: 'center' },
+  casillaRegla: { fontSize: 13, fontWeight: '900', textAlign: 'center' },
+  casillaVacia: { color: colors.textMuted, fontSize: 15, fontWeight: '900' },
+  casillaEjemplo: { color: '#f8fafc', fontSize: 12, fontWeight: '800', textAlign: 'center' },
+
+  dados: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  dado: {
+    width: 46,
+    height: 46,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dadoTxt: { color: '#0f172a', fontSize: 20, fontWeight: '900' },
+
+  enunciado: {
+    minHeight: 70,
     padding: 12,
     borderRadius: 14,
-    backgroundColor: 'rgba(139,92,246,0.14)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(167,139,250,0.4)',
-    alignItems: 'center',
-    gap: 4,
+    backgroundColor: '#273449',
+    borderWidth: 1.5,
+    borderColor: '#64748b',
+    borderBottomWidth: 4,
+    borderBottomColor: '#0f172a',
+    justifyContent: 'center',
   },
-  cierreTitulo: { color: '#c4b5fd', fontSize: 11.5, fontWeight: '800', textAlign: 'center' },
-  cierreFormula: { color: '#ffffff', fontSize: 14, fontWeight: '900', textAlign: 'center' },
-  cierreLista: { gap: 7 },
-  cierreFila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 9,
-    borderRadius: 12,
-    backgroundColor: '#171F33',
-    borderWidth: 1,
-    borderColor: '#2A3550',
-  },
-  cierreBadge: { minWidth: 92, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, alignItems: 'center' },
-  cierreBadgeTxt: { fontSize: 11.5, fontWeight: '900' },
-  cierreReglaTxt: { flex: 1, color: '#e2e8f0', fontSize: 12.5, fontWeight: '700' },
+  enunciadoTxt: { color: '#f8fafc', fontSize: 15, fontWeight: '900', textAlign: 'center', lineHeight: 21 },
 });
