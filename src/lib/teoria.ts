@@ -45,6 +45,8 @@ export type Leccion = {
   ejemplos: { titulo: string; contenido_html: string }[];
   tips: ItemLeccion[];
   completada: boolean;
+  /** Video de YouTube de la lección (el mismo de «Videos explicativos»), si tiene. */
+  youtube_id?: string | null;
   anterior_id: number | null;
   siguiente_id: number | null;
 };
@@ -79,3 +81,24 @@ export type MedallaRuta = { puesto: number; lecciones: number; obtenida_el: stri
 export function cargarMedallasRuta() {
   return apiFetch<{ medallas: MedallaRuta[] }>('/teoria/medallas');
 }
+
+/** Video de una lección (pantalla «Videos explicativos»). */
+export type VideoLeccion = {
+  id: number;
+  eje: string;
+  titulo: string;
+  descripcion: string | null;
+  nivel: Nivel | 'bonus' | null;
+  duracion: number | null;
+  youtube_id: string;
+  completada: boolean;
+};
+
+/** Los videos de las lecciones publicadas, en el orden de la ruta. */
+export async function cargarVideos(): Promise<VideoLeccion[]> {
+  const r = await apiFetch<{ data: VideoLeccion[] }>('/videos');
+  return r.data;
+}
+
+/** Miniatura de YouTube de un video. */
+export const miniatura = (youtubeId: string) => `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`;

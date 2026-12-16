@@ -144,6 +144,7 @@ function AppTabs() {
         }}
       />
       <Tabs.Screen name="biblioteca" options={{ headerShown: false, href: null, tabBarStyle: { display: 'none' } }} />
+      <Tabs.Screen name="videos" options={{ headerShown: false, href: null, tabBarStyle: { display: 'none' } }} />
       {/* Tarjetas de estudio (repetición espaciada): stack propio sin tab bar, se abre desde el home */}
       <Tabs.Screen
         name="tarjetas"

@@ -272,6 +272,15 @@ function Flujo({ id }: { id: number }) {
           </Pressable>
         )}
 
+        {!!leccion.youtube_id && (
+          <Pressable
+            onPress={() => router.push({ pathname: '/videos/[id]', params: { id: String(leccion.id) } })}
+            style={({ pressed }) => [styles.secundario, { opacity: pressed ? 0.85 : 1 }]}>
+            <Ionicons name="play-circle-outline" size={20} color="#f87171" />
+            <Text style={styles.secundarioTexto}>Ver el video de la lección</Text>
+          </Pressable>
+        )}
+
         <Pressable
           onPress={() => router.push({ pathname: '/banco/practica', params: { eje: leccion.eje } })}
           style={({ pressed }) => [styles.secundario, { borderColor: `${color}80`, opacity: pressed ? 0.85 : 1 }]}>

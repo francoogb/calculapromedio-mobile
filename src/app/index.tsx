@@ -585,6 +585,15 @@ export default function HomeScreen() {
                   ruta: '/biblioteca' as Href,
                 },
                 {
+                  id: 'videos',
+                  titulo: 'Videos explicativos',
+                  desc: 'El video de cada lección, por eje y nivel, para aprender a tu ritmo.',
+                  icono: 'play-circle' as const,
+                  tono: { claro: '#fca5a5', base: '#b91c1c' },
+                  etiqueta: 'Video',
+                  ruta: '/videos' as Href,
+                },
+                {
                   id: 'tarjetas',
                   titulo: 'Tarjetas de estudio',
                   desc: 'Conceptos, fórmulas y errores frecuentes por lección, con repaso espaciado.',

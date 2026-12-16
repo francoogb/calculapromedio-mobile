@@ -382,3 +382,14 @@ Requieren sesión. Lecciones publicadas de la tabla `teoria`; el progreso es el 
   `preguntas[{ id, enunciado, opciones, correcta, explicacion_html }]`: hasta 8, sacadas de las flashcards de la
   lección con 2 o más alternativas, mezcladas en cada llamada.
 - `POST /teoria/{id}/completar` → `{ completada: true }`. Repetirlo no cambia nada.
+
+## GET /videos (requiere token)
+
+Videos de las lecciones publicadas (los mismos de «Videos explicativos» en la web), en el orden de la ruta. Solo YouTube: el mp4 de L8 queda fuera.
+
+```json
+{ "data": [ { "id": 34, "eje": "Probabilidad y Estadística", "titulo": "Medidas de Dispersión", "descripcion": "…",
+  "nivel": "M2", "duracion": 6, "youtube_id": "QleDvZp_5sk", "completada": true } ] }
+```
+
+`GET /teoria/{id}` también trae `youtube_id` (o `null`) para el botón «Ver el video de la lección».
