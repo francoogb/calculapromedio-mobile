@@ -28,6 +28,18 @@ export type PreguntaLeccion = {
   explicacion_html: string | null;
 };
 
+/** Símbolo de la hoja «Símbolos» de la lección. */
+export type SimboloLeccion = {
+  simbolo: string;
+  nombre: string;
+  /** Cómo se lee en voz alta («equis barra»). */
+  se_lee: string | null;
+  descripcion: string;
+  ejemplo: string | null;
+  ejemplo_detalle: string | null;
+  tip: string | null;
+};
+
 export type Leccion = {
   id: number;
   eje: string;
@@ -44,6 +56,8 @@ export type Leccion = {
   formulas: ItemLeccion[];
   ejemplos: { titulo: string; contenido_html: string }[];
   tips: ItemLeccion[];
+  /** Símbolos que usa la lección (vacío si aún no tiene lista). Opcional por si el servidor es anterior. */
+  simbolos?: SimboloLeccion[];
   completada: boolean;
   /** Video de YouTube de la lección (el mismo de «Videos explicativos»), si tiene. */
   youtube_id?: string | null;

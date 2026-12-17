@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HtmlWebView } from '@/components/banco/html-webview';
 import { CabeceraPantalla } from '@/components/banco/cabecera-pantalla';
 import { RequiereCuenta } from '@/components/banco/requiere-cuenta';
+import { BotonSimbolos } from '@/components/ruta/hoja-simbolos';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
 import { useSesion } from '@/context/sesion';
 import { ApiError } from '@/lib/api';
@@ -118,6 +119,7 @@ function Contenido({ id }: { id: number }) {
                 <Text style={styles.chipTexto}>{leccion.duracion} min</Text>
               </View>
             ) : null}
+            <BotonSimbolos simbolos={leccion.simbolos ?? []} color={color} titulo={leccion.titulo} />
           </View>
 
           {/* La lección: bloques claros, uno por sección */}

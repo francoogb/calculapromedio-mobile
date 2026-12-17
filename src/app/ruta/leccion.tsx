@@ -10,6 +10,7 @@ import { ActividadCompletarPaso } from '@/components/actividad/completar-paso';
 import { PracticaExtra } from '@/components/actividad/practica-extra';
 import { HtmlWebView } from '@/components/banco/html-webview';
 import { RequiereCuenta } from '@/components/banco/requiere-cuenta';
+import { BotonSimbolos } from '@/components/ruta/hoja-simbolos';
 import { VistaLecturaBreve } from '@/components/ruta/lectura-breve';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
 import { useSesion } from '@/context/sesion';
@@ -467,6 +468,7 @@ function Flujo({ id }: { id: number }) {
           <Text style={styles.contextoTexto} numberOfLines={1}>
             {leccion.eje} · <Text style={styles.contextoTitulo}>{leccion.titulo}</Text>
           </Text>
+          <BotonSimbolos simbolos={leccion.simbolos ?? []} color={color} titulo={leccion.titulo} />
         </View>
       )}
       {cuerpo}
