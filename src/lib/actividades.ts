@@ -395,6 +395,16 @@ export type EscenaPasoId =
   | 'bin-atajada'
   | 'bin-formula'
   | 'bin-almenos'
+  | 'normal-cursos'
+  | 'normal-franjas'
+  | 'normal-pintar'
+  | 'normal-regla'
+  | 'normal-comparar'
+  | 'conclusion-prob-alianzas'
+  | 'conclusion-prob-directiva'
+  | 'conclusion-prob-ruleta'
+  | 'conclusion-prob-corrida'
+  | 'conclusion-prob-podio'
   | 'prob-arbol-monedas'
   | 'prob-tombola'
   | 'prob-probabilimetro'
@@ -590,6 +600,8 @@ export type IntroActividad =
   | { tipo: 'combinatoria-cargos'; texto: string; conclusion: string }
   | { tipo: 'dispersion-lanzamiento'; texto: string; conclusion: string }
   | { tipo: 'binomial-penales'; texto: string; conclusion: string }
+  | { tipo: 'normal-galton'; texto: string; conclusion: string }
+  | { tipo: 'conclusion-prob-cartelera'; texto: string; conclusion: string }
   | { tipo: 'probabilidad'; texto: string; conclusion: string }
   | IntroCiclos
   | IntroParabola
@@ -659,6 +671,7 @@ export type ActividadCompletarPaso = {
     | 'permutacion-combinatoria'
     | 'medidas-dispersion'
     | 'distribucion-binomial'
+    | 'distribucion-normal'
     | 'reales-capas'
     | 'logaritmos-rueda'
     | 'cuadratica-partes'
@@ -680,6 +693,7 @@ export type ActividadCompletarPaso = {
     | 'rectas-reglas'
     | 'conclusion-geo-plaza'
     | 'conclusion-alg-carro'
+    | 'conclusion-prob-mapa'
     | 'notacion-resumen';
   /** Cierre cuando se completan todos los pasos. */
   cierre: string;
@@ -2666,6 +2680,66 @@ export const LECTURAS_BREVES: Record<number, LecturaBreve> = {
       },
     ],
     ojoPaes: 'No olvides C(n, k): sin él calculas un solo camino.',
+  },
+  36: {
+    notacion: 'P(A) · x̄ · Z',
+    titulo: 'Conclusión: Probabilidad y Estadística',
+    ilustracion: 'probabilidad',
+    resumen: 'Cerramos el eje. No hay temas nuevos: la clave es reconocer qué pide la pregunta y elegir la herramienta.',
+    puntos: [
+      {
+        icono: 'layers-outline',
+        color: '#a78bfa',
+        titulo: '¿Qué tan probable?',
+        texto: 'Una palabra del enunciado elige la herramienta:',
+        fichas: ['favorables ÷ totales → P(A)', '«dado que» → P(A|B)', '¿importa el orden? → P(n,k) o C(n,k)'],
+      },
+      {
+        icono: 'grid-outline',
+        color: '#22d3ee',
+        titulo: '¿Qué dicen los datos?',
+        texto: 'Según lo que quieras resumir:',
+        fichas: ['hay un dato extremo → mediana', '50% central → Q₁ y Q₃', 'escalas distintas → Z'],
+      },
+      {
+        icono: 'sparkles-outline',
+        color: '#f472b6',
+        titulo: 'Las trampas del eje',
+        texto: 'Estas tres aparecen en casi todos los ensayos:',
+        fichas: ['P(A|B) ≠ P(B|A)', 'binomial sin C(n,k)', '«al menos uno» = 1 − ninguno'],
+      },
+    ],
+    ojoPaes: 'Lee qué va después de «dado que» o «sabiendo que»: ese grupo es el nuevo total.',
+  },
+  46: {
+    titulo: 'Distribución Normal',
+    notacion: 'Z = (x − μ) / σ',
+    ilustracion: 'probabilidad',
+    resumen: 'Muchos datos (puntajes, estaturas, pesos) forman una campana simétrica. Con su media μ y su desviación σ se calculan porcentajes sin tablas.',
+    puntos: [
+      {
+        icono: 'layers-outline',
+        color: '#4ade80',
+        titulo: 'μ y σ',
+        texto: 'μ es el centro de la campana (media = mediana = moda). σ es su ancho: más σ, campana más ancha y baja:',
+        fichas: ['N(60, 10): centro 60, saltos de 10'],
+      },
+      {
+        icono: 'grid-outline',
+        color: '#a78bfa',
+        titulo: 'Regla 68-95-99,7',
+        texto: 'Cada mitad tiene 50%. Desde el centro, las franjas de 1σ valen 34%, 13,5% y 2,35%:',
+        fichas: ['μ ± σ: 68%', 'μ ± 2σ: 95%', 'Más de μ + σ: 50% − 34% = 16%'],
+      },
+      {
+        icono: 'repeat-outline',
+        color: '#fbbf24',
+        titulo: 'Puntaje Z',
+        texto: 'Cuántos σ te separan de la media. Para comparar dos pruebas, gana el Z mayor:',
+        fichas: ['(80 − 60) / 10 = 2', '|Z| > 2: inusual'],
+      },
+    ],
+    ojoPaes: 'Si te dan la varianza σ² = 100, la desviación es σ = 10. Z usa σ, nunca σ².',
   },
   33: {
     titulo: 'Estadística Descriptiva',
@@ -6473,6 +6547,318 @@ const DISTRIBUCION_BINOMIAL: ActividadCompletarPaso = {
     'Si repites n veces un intento con éxito o fracaso, p constante e intentos independientes, el número de éxitos es binomial. P(X = k) = C(n, k) · pᵏ · (1 − p)ⁿ⁻ᵏ: caminos por la probabilidad de uno. En promedio hay μ = n · p éxitos, pero lo más probable no siempre es el promedio. «Al menos 1» = 1 − P(0).',
 };
 
+const CONCLUSION_PROBABILIDAD: ActividadCompletarPaso = {
+  id: 'l36-conclusion-probabilidad',
+  tipo: 'completar-paso',
+  titulo: 'Conclusión: Probabilidad y Estadística',
+  intro: {
+    tipo: 'conclusion-prob-cartelera',
+    texto: 'Semana aniversario del liceo: seis puestos y seis preguntas. Cuelga en cada puesto el símbolo que lo resuelve.',
+    conclusion:
+      'El eje tiene dos familias: «¿qué tan probable?» (P(A), P(A|B), conteo, binomial) y «¿qué dicen los datos?» (mediana, cuartiles, σ, Z). Una palabra del enunciado te dice cuál usar.',
+  },
+  contexto: 'La semana aniversario: en cada puesto eliges la herramienta y esquivas la trampa típica.',
+  pizarra: ['«dado que B» → B es el total', '¿intercambiar cambia algo? → P(n,k); si no → C(n,k)', 'al menos uno = 1 − ninguno'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'conclusion-prob-alianzas',
+      insignia: 'Paso 1 · Probabilidad condicional',
+      sinPizarra: true,
+      pregunta: 'Votación de alianzas. Mueve la barra «dado que» hasta que la expresión diga lo mismo que la frase.',
+      etiquetaBoton: 'Arma la expresión',
+      metodo: 'Lo que va después de la barra es lo que ya sabes. Ese grupo es el nuevo total (el denominador).',
+      explicacion: 'P(Azul | 4.º) = 20/30 y P(4.º | Azul) = 20/32: mismo numerador, distinto total.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'conclusion-prob-directiva',
+      insignia: 'Paso 2 · Permutación o combinación',
+      sinPizarra: true,
+      pregunta: 'Intercambia a dos personas y decide si resultó otra directiva o la misma comisión.',
+      etiquetaBoton: 'Intercambia a dos',
+      metodo: 'Si al intercambiar cambia el resultado, importa el orden: 8 · 7 · 6. Si no cambia, son grupos: divide por 3!.',
+      explicacion: 'Con cargos: 8 · 7 · 6 = 336. Sin cargos: 336 ÷ 6 = 56 = C(8, 3).',
+    },
+    {
+      tipo: 'escena',
+      escena: 'conclusion-prob-ruleta',
+      insignia: 'Paso 3 · Distribución binomial',
+      sinPizarra: true,
+      pregunta: 'Guarda todos los órdenes con exactamente 1 premio en 3 giros y calcula las probabilidades.',
+      etiquetaBoton: 'Guarda los órdenes',
+      metodo: 'Cada orden vale 0,2 · 0,8 · 0,8. Cuenta cuántos órdenes hay. Para «al menos 1», resta de 1 el caso «ninguno».',
+      explicacion: 'Exactamente 1: 3 · 0,128 = 0,384. Al menos 1: 1 − 0,512 = 0,488.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'conclusion-prob-corrida',
+      insignia: 'Paso 4 · Media o mediana',
+      sinPizarra: true,
+      pregunta: 'Corrida solidaria. Agrega al corredor que llegó caminando y elige el tiempo típico.',
+      etiquetaBoton: 'Agrega al corredor 7',
+      metodo: 'Mira cuánto se mueve cada medida al agregar el 61. La que casi no se mueve representa mejor al grupo.',
+      explicacion: 'El promedio sube de 26 a 31; la mediana solo de 26 a 27. Con un dato extremo, el típico es la mediana.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'conclusion-prob-podio',
+      insignia: 'Paso 5 · Puntaje Z',
+      sinPizarra: true,
+      pregunta: 'Ubica cada puntaje en una regla Z común y decide en qué prueba destacó más el curso.',
+      etiquetaBoton: 'Ubica los puntajes',
+      metodo: 'Z = (nota − μ) ÷ σ: cuántos σ separan la nota de su media. Gana el Z mayor, no la nota mayor.',
+      explicacion: 'Matemática: (75 − 60) ÷ 10 = 1,5. Lenguaje: (78 − 70) ÷ 4 = 2. Destacó más en Lenguaje.',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · Combinaciones y complemento',
+      pregunta:
+        'Resolvamos uno juntos. Este tipo de ejercicio cuenta grupos sin orden y usa el caso contrario. Hay 6 voluntarios para ordenar el gimnasio y 2 son de 4.º medio. Se elige una pareja (sin cargos). ¿Cuántas parejas tienen al menos uno de 4.º?',
+      subpasos: [
+        {
+          instruccion: '¿Cuántas parejas distintas se pueden formar con los 6?',
+          opciones: [
+            { texto: '30', pista: '6 · 5 = 30 cuenta cada pareja dos veces (Ana-Benja y Benja-Ana). En una pareja no hay orden: 30 ÷ 2.' },
+            { texto: '15', correcta: true },
+            { texto: '12', pista: '6 · 2 no cuenta parejas. Para la primera hay 6 opciones y para la segunda 5, y luego se divide por 2.' },
+          ],
+          resumenOk: 'C(6, 2) = 15 parejas',
+        },
+        {
+          instruccion: '¿Cuántas parejas no tienen a nadie de 4.º?',
+          opciones: [
+            { texto: '4', pista: '4 son las personas que no son de 4.º. Con ellas se forman C(4, 2) parejas.' },
+            { texto: '8', pista: '8 = 2 · 4 son las parejas con exactamente uno de 4.º. Te piden las que no tienen ninguno.' },
+            { texto: '6', correcta: true },
+          ],
+          resumenOk: 'Ninguno de 4.º: C(4, 2) = 6',
+        },
+        {
+          instruccion: '¿Cuántas tienen al menos uno de 4.º?',
+          opciones: [
+            { texto: '9', correcta: true },
+            { texto: '8', pista: '8 son las de exactamente uno. «Al menos uno» también incluye la pareja con los dos de 4.º.' },
+            { texto: '6', pista: '6 son las que no tienen ninguno. Al menos uno es lo que queda: total − ninguno.' },
+          ],
+          resumenOk: '15 − 6 = 9',
+        },
+      ],
+      metodo: 'Cuenta el total, cuenta el caso contrario («ninguno») y réstalos.',
+      explicacion: 'Total 15, ninguno de 4.º 6: al menos uno = 15 − 6 = 9 parejas. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Permutación (importa el orden)',
+      pregunta: 'En la alianza hay 7 candidatos. ¿De cuántas formas se puede elegir presidente y vicepresidente? Escribe solo el número.',
+      respuesta: 42,
+      pistas: [
+        { valor: 21, texto: '21 = C(7, 2) cuenta parejas sin cargos. Si intercambias presidente y vice, la directiva cambia: importa el orden.' },
+        { valor: 49, texto: '7 · 7 permite que la misma persona tenga los dos cargos. Para el vice quedan 6.' },
+        { valor: 13, texto: 'Sumaste 7 + 6. Cada presidente se combina con cada vice: se multiplica.' },
+      ],
+      metodo: 'Primero decide si importa el orden: ¿intercambiar a los dos da otra directiva?',
+      metodoExtra: '7 opciones para presidente y 6 para vice.',
+      explicacion: 'Importa el orden: 7 · 6 = 42 formas.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Mediana con un dato extremo',
+      pregunta:
+        'Los tiempos de 5 corredores fueron 20, 22, 24, 26 y 58 minutos. ¿Qué tiempo representa mejor al grupo? Escribe solo el número.',
+      respuesta: 24,
+      pistas: [
+        { valor: 30, texto: '30 es el promedio: el 58 lo arrastra hacia arriba y 4 de los 5 corredores tardaron menos. Con un dato extremo, usa la mediana.' },
+        { valor: 38, texto: '38 = 58 − 20 es el rango: mide la separación, no el valor típico.' },
+        { valor: 26, texto: 'Con 5 datos ordenados, la mediana es el 3.º, no el 4.º.' },
+      ],
+      metodo: 'Hay un dato extremo (58). El valor típico es la mediana: ordena y toma el del centro.',
+      metodoExtra: 'Con 5 datos, el del centro es el 3.º.',
+      explicacion: 'Ordenados: 20, 22, 24, 26, 58. La mediana es 24 (el promedio, 30, queda inflado por el 58).',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES · Combinaciones y complemento',
+      pregunta:
+        'Una tómbola tiene 10 bolitas y 4 tienen premio. Se sacan 2 bolitas juntas. De todos los pares posibles, ¿cuántos tienen al menos una bolita con premio? Escribe solo el número.',
+      respuesta: 30,
+      pistas: [
+        { valor: 15, texto: '15 = C(6, 2) son los pares sin premio. Te piden los que tienen al menos uno: el total menos esos.' },
+        { valor: 45, texto: '45 = C(10, 2) son todos los pares. Réstale los que no tienen premio.' },
+        { valor: 24, texto: '24 = 4 · 6 son los pares con exactamente un premio. Faltan los pares con los dos premios.' },
+        { valor: 6, texto: '6 = C(4, 2) son los pares con dos premios. «Al menos uno» incluye también los de un premio.' },
+      ],
+      metodo: 'Igual que el ejemplo guiado: total de pares menos los pares sin premio.',
+      metodoExtra: 'Total: C(10, 2). Sin premio: C(6, 2), porque 6 bolitas no tienen premio.',
+      explicacion: 'Total C(10, 2) = 45. Sin premio C(6, 2) = 15. Al menos uno: 45 − 15 = 30 pares.',
+    },
+  ],
+  grafico: 'conclusion-prob-mapa',
+  cierre:
+    'Antes de calcular, pregúntate: ¿qué tan probable o qué dicen los datos? «Dado que» cambia el total; si intercambiar cambia el resultado, importa el orden; «al menos uno» es 1 − ninguno; con un dato extremo usa la mediana, y para comparar escalas distintas, gana el Z mayor.',
+};
+
+const DISTRIBUCION_NORMAL: ActividadCompletarPaso = {
+  id: 'l46-distribucion-normal',
+  tipo: 'completar-paso',
+  titulo: 'Distribución Normal',
+  intro: {
+    tipo: 'normal-galton',
+    texto: 'Cada bolita rebota en 6 clavos, a la izquierda o a la derecha. Apuesta dónde caerán más y suelta 100.',
+    conclusion:
+      'Al juntar muchos rebotes al azar aparece una campana: la mayoría queda al centro y muy pocas en los bordes. Los puntajes de una prueba o las estaturas se reparten igual. Es la distribución normal.',
+  },
+  contexto: 'Los puntajes del ensayo forman una campana. ¿Qué porcentaje queda en cada zona y cómo comparar a alguien con su grupo?',
+  pizarra: ['μ = centro, σ = ancho', 'μ ± σ: 68% · μ ± 2σ: 95% · μ ± 3σ: 99,7%', 'Z = (x − μ) / σ'],
+  pasos: [
+    {
+      tipo: 'escena',
+      escena: 'normal-cursos',
+      insignia: 'Paso 1 · Centro y ancho',
+      sinPizarra: true,
+      pregunta: 'Tres cursos rindieron el ensayo. Encuentra la campana de cada uno.',
+      etiquetaBoton: 'Empareja los cursos',
+      metodo: 'El pico de la campana está en μ. Con σ chico la campana es angosta y alta; con σ grande, ancha y baja.',
+      explicacion: 'μ mueve la campana; σ la ensancha. Sumar lo mismo a todos solo la corre.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'normal-franjas',
+      insignia: 'Paso 2 · La regla 68-95-99,7',
+      sinPizarra: true,
+      pregunta: 'Pon el porcentaje de cada franja en la mitad derecha y usa el espejo.',
+      etiquetaBoton: 'Pon las fichas',
+      metodo: 'La franja pegada al centro es la más alta: lleva el porcentaje mayor. La campana es simétrica.',
+      explicacion: 'μ ± σ = 34% + 34% = 68%. μ ± 2σ = 95%. μ ± 3σ = 99,7%.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'normal-pintar',
+      insignia: 'Paso 3 · Pintar un rango',
+      sinPizarra: true,
+      pregunta: 'Los puntajes siguen N(60, 10). Pinta el rango y calcula el porcentaje.',
+      etiquetaBoton: 'Pinta las franjas',
+      metodo: 'Ubica cada límite como μ ± algo de σ: 50 = μ − σ, 70 = μ + σ, 80 = μ + 2σ. Suma solo las franjas entre los límites.',
+      explicacion: 'Entre 50 y 80: 81,5%. Más de 70: 50% − 34% = 16%.',
+    },
+    {
+      tipo: 'escena',
+      escena: 'normal-regla',
+      insignia: 'Paso 4 · El puntaje Z',
+      sinPizarra: true,
+      pregunta: 'Transforma la regla de puntajes en la regla Z: córrela y encógela.',
+      etiquetaBoton: 'Transforma la regla',
+      metodo: 'Primero resta la media para que quede en 0. Después divide por σ para que cada salto valga 1.',
+      explicacion: 'Z = (x − μ) / σ. Un 85 tiene Z = 2,5; un 95, Z = 3,5 (inusual).',
+    },
+    {
+      tipo: 'escena',
+      escena: 'normal-comparar',
+      insignia: 'Paso 5 · Comparar con Z',
+      sinPizarra: true,
+      pregunta: 'Ana sacó 80 en química y 90 en historia. Calcula cada Z y decide dónde le fue mejor.',
+      etiquetaBoton: 'Calcula los Z',
+      metodo: 'En cada prueba: Z = (nota − μ) / σ. Gana el Z mayor, no la nota mayor.',
+      explicacion: 'Química: Z = 2. Historia: Z = 1. Le fue mejor en química.',
+    },
+    {
+      tipo: 'paso-a-paso',
+      sinPizarra: true,
+      insignia: 'Ejemplo guiado · Cuántos estudiantes',
+      pregunta:
+        'Resolvamos uno juntos. 200 estudiantes rinden una prueba con puntajes N(500, 100). ¿Cuántos sacaron entre 400 y 600?',
+      subpasos: [
+        {
+          instruccion: '¿Qué son 400 y 600 en esta campana?',
+          opciones: [
+            { texto: '400 = μ − σ y 600 = μ + σ', correcta: true },
+            { texto: '400 = μ − 2σ y 600 = μ + 2σ', pista: '500 − 400 = 100, que es un solo σ.' },
+            { texto: '400 = μ y 600 = μ + 2σ', pista: 'La media es 500, no 400.' },
+          ],
+          resumenOk: '400 = μ − σ · 600 = μ + σ',
+        },
+        {
+          instruccion: '¿Qué porcentaje queda entre μ − σ y μ + σ?',
+          opciones: [
+            { texto: '34%', pista: '34% es un solo lado. Entre μ − σ y μ + σ hay una franja a cada lado.' },
+            { texto: '68%', correcta: true },
+            { texto: '95%', pista: '95% es μ ± 2σ.' },
+          ],
+          resumenOk: '68% de los estudiantes',
+        },
+        {
+          instruccion: '¿Cuántos estudiantes son el 68% de 200?',
+          opciones: [
+            { texto: '68', pista: '68 sería el 68% de 100. Son 200 estudiantes: 0,68 · 200.' },
+            { texto: '132', pista: 'Restaste 200 − 68. El 68% de 200 es 0,68 · 200.' },
+            { texto: '136', correcta: true },
+          ],
+          resumenOk: '0,68 · 200 = 136',
+        },
+      ],
+      metodo: 'Pasa los límites a μ ± σ, busca el porcentaje con la regla y multiplícalo por el total.',
+      explicacion: '400 y 600 son μ ± σ: 68% de 200 = 136 estudiantes. Ahora hazlo tú.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Cuántos',
+      pregunta: 'En un ensayo con puntajes N(60, 10) participaron 500 estudiantes. ¿Cuántos sacaron más de 70? Escribe solo el número.',
+      respuesta: 80,
+      pistas: [
+        { valor: 170, texto: '170 es el 34%: los que están entre 60 y 70. Te piden los que están sobre 70.' },
+        { valor: 340, texto: '340 es el 68% (entre 50 y 70). Sobre 70 queda 50% − 34%.' },
+        { valor: 250, texto: '250 es la mitad: todos sobre 60. Réstale los que están entre 60 y 70.' },
+        { valor: 16, texto: '16% es el porcentaje. Te piden cuántos estudiantes: 16% de 500.' },
+      ],
+      metodo: '70 = μ + σ. «Más de μ + σ» = 50% − 34%. Luego aplica ese porcentaje a 500.',
+      metodoExtra: '16% de 500 = 0,16 · 500.',
+      explicacion: 'Más de 70: 50% − 34% = 16%. 0,16 · 500 = 80 estudiantes.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Tu turno · Puntaje Z',
+      pregunta: 'En una prueba con μ = 70 y σ = 5, Tomás sacó 85. ¿Cuál es su puntaje Z? Escribe solo el número.',
+      respuesta: 3,
+      teclaMenos: true,
+      pistas: [
+        { valor: 15, texto: '85 − 70 = 15 son puntos. Falta dividir por σ = 5.' },
+        { valor: 17, texto: 'Dividiste 85 por 5 sin restar la media.' },
+        { valor: -3, texto: 'Revisa el signo: 85 está sobre la media, así que Z es positivo.' },
+        { valor: 1, texto: 'Dividiste por 15. Divide la diferencia por σ = 5.' },
+      ],
+      metodo: 'Z = (x − μ) / σ: resta la media y divide por σ.',
+      metodoExtra: '(85 − 70) / 5.',
+      explicacion: 'Z = (85 − 70) / 5 = 15 / 5 = 3. Está 3σ sobre la media: un puntaje inusual.',
+    },
+    {
+      tipo: 'numero',
+      sinPizarra: true,
+      insignia: 'Desafío estilo PAES',
+      pregunta:
+        'Los puntajes de una prueba siguen una distribución normal con μ = 500 y σ = 110. En un colegio la rindieron 400 estudiantes. ¿Cuántos sacaron más de 720? Escribe solo el número.',
+      respuesta: 10,
+      pistas: [
+        { valor: 20, texto: '20 es el 5%: suma las dos colas. «Más de 720» es solo la cola derecha.' },
+        { valor: 380, texto: '380 es el 95% del centro. Te piden los que quedan sobre μ + 2σ.' },
+        { valor: 64, texto: '64 es el 16%: los que están sobre μ + σ. 720 es μ + 2σ.' },
+        { valor: 54, texto: '54 es el 13,5% entre μ + σ y μ + 2σ. Te piden lo que está más arriba de 720.' },
+      ],
+      metodo: 'Ubica 720 como μ + algo de σ. Fuera de μ ± 2σ queda 5%, la mitad en cada cola.',
+      metodoExtra: '720 − 500 = 220 = 2 · 110. Más de μ + 2σ = 5% ÷ 2 = 2,5%.',
+      explicacion: '720 = μ + 2σ. Sobre él queda (100% − 95%) ÷ 2 = 2,5%. 0,025 · 400 = 10 estudiantes.',
+    },
+  ],
+  grafico: 'distribucion-normal',
+  cierre:
+    'Muchos datos forman una campana simétrica: μ ubica el centro y σ el ancho. Dentro de μ ± σ, μ ± 2σ y μ ± 3σ quedan el 68%, el 95% y el 99,7%; para «más de» parte desde el 50% de cada mitad. Z = (x − μ) / σ dice cuántos σ te separan de la media: |Z| > 2 es inusual y, para comparar dos pruebas, gana el Z mayor.',
+};
+
 const ESTADISTICA_DESCRIPTIVA: ActividadCompletarPaso = {
   id: 'l33-estadistica-descriptiva',
   tipo: 'completar-paso',
@@ -7994,6 +8380,8 @@ export const ACTIVIDADES: Record<number, ActividadCompletarPaso> = {
   32: PERMUTACION_COMBINATORIA,
   34: MEDIDAS_DISPERSION,
   35: DISTRIBUCION_BINOMIAL,
+  46: DISTRIBUCION_NORMAL,
+  36: CONCLUSION_PROBABILIDAD,
   33: ESTADISTICA_DESCRIPTIVA,
   56: TABLAS_GRAFICOS,
   42: MEDIDAS_POSICION,

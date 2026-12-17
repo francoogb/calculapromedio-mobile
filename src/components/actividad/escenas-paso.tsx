@@ -16,6 +16,20 @@ import {
   EscenaMoverAtajada,
 } from '@/components/actividad/escena-distribucion-binomial';
 import {
+  EscenaCompararZ,
+  EscenaCursosCampana,
+  EscenaFranjasRegla,
+  EscenaPintarRango,
+  EscenaReglaZ,
+} from '@/components/actividad/escena-distribucion-normal';
+import {
+  EscenaAlianzas,
+  EscenaCorrida,
+  EscenaDirectiva,
+  EscenaPodioZ,
+  EscenaRuletaPremios,
+} from '@/components/actividad/escena-conclusion-probabilidad';
+import {
   EscenaCuadradosVarianza,
   EscenaFlechasMedia,
   EscenaMasParejo,
@@ -241,6 +255,16 @@ const ESCENAS: Record<EscenaPasoId, ComponentType<PropsEscenaPaso>> = {
   'bin-atajada': EscenaMoverAtajada,
   'bin-formula': EscenaFormulaSimulador,
   'bin-almenos': EscenaAlMenosGol,
+  'normal-cursos': EscenaCursosCampana,
+  'normal-franjas': EscenaFranjasRegla,
+  'normal-pintar': EscenaPintarRango,
+  'normal-regla': EscenaReglaZ,
+  'normal-comparar': EscenaCompararZ,
+  'conclusion-prob-alianzas': EscenaAlianzas,
+  'conclusion-prob-directiva': EscenaDirectiva,
+  'conclusion-prob-ruleta': EscenaRuletaPremios,
+  'conclusion-prob-corrida': EscenaCorrida,
+  'conclusion-prob-podio': EscenaPodioZ,
   'estad-media': EscenaMediaEmparejar,
   'estad-mediana': EscenaMediana,
   'estad-moda': EscenaModa,

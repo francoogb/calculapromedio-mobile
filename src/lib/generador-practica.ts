@@ -4477,6 +4477,159 @@ function generarDistribucionBinomial(): EjercicioExtra[] {
   ];
 }
 
+function generarDistribucionNormal(): EjercicioExtra[] {
+  const pct = (x: number) => `${String(x).replace('.', ',')}%`;
+  const menos = (n: number) => (n < 0 ? `−${Math.abs(n)}` : String(n));
+  const zTxt = (k: number) => (k === 0 ? 'μ' : k > 0 ? `μ + ${k === 1 ? '' : k}σ` : `μ − ${k === -1 ? '' : -k}σ`);
+
+  // Porcentaje con la regla 68-95-99,7 (límites que caen en μ + kσ)
+  const [mu1, s1] = azar([
+    [60, 10],
+    [50, 5],
+    [70, 8],
+    [100, 15],
+    [500, 100],
+    [500, 50],
+  ] as const);
+  const v = (k: number) => mu1 + k * s1;
+  const casoPct = azar([
+    { texto: `entre ${v(-1)} y ${v(1)}`, a: -1, b: 1, resp: 68, malas: [34, 95, 50] },
+    { texto: `entre ${v(-2)} y ${v(2)}`, a: -2, b: 2, resp: 95, malas: [68, 47.5, 99.7] },
+    { texto: `entre ${v(0)} y ${v(1)}`, a: 0, b: 1, resp: 34, malas: [68, 16, 50] },
+    { texto: `entre ${v(-1)} y ${v(2)}`, a: -1, b: 2, resp: 81.5, malas: [95, 68, 47.5] },
+    { texto: `más de ${v(1)}`, a: 1, b: 9, resp: 16, malas: [34, 32, 84] },
+    { texto: `menos de ${v(-1)}`, a: -9, b: -1, resp: 16, malas: [34, 68, 84] },
+    { texto: `más de ${v(2)}`, a: 2, b: 9, resp: 2.5, malas: [5, 13.5, 95] },
+    { texto: `entre ${v(1)} y ${v(2)}`, a: 1, b: 2, resp: 13.5, malas: [34, 16, 27] },
+    { texto: `menos de ${v(1)}`, a: -9, b: 1, resp: 84, malas: [68, 34, 16] },
+  ]);
+  const opcionesPct = barajar([casoPct.resp, ...casoPct.malas].map(pct));
+  const limites = [casoPct.a, casoPct.b].filter((k) => Math.abs(k) < 9).map((k) => `${v(k)} = ${zTxt(k)}`).join(' y ');
+
+  // Cuántos estudiantes (porcentaje × total, siempre entero)
+  const casosCant = [
+    { texto: 'entre μ − σ y μ + σ', p: 68, como: 'μ ± σ: 68%.' },
+    { texto: 'entre μ − 2σ y μ + 2σ', p: 95, como: 'μ ± 2σ: 95%.' },
+    { texto: 'más que μ + σ', p: 16, como: '50% − 34% = 16%.' },
+    { texto: 'menos que μ + σ', p: 84, como: '50% + 34% = 84%.' },
+    { texto: 'más que μ + 2σ', p: 2.5, como: '(100% − 95%) ÷ 2 = 2,5%.' },
+    { texto: 'entre μ y μ + σ', p: 34, como: 'una franja: 34%.' },
+  ];
+  const opcionesCant: { n: number; c: (typeof casosCant)[number] }[] = [];
+  for (const n of [200, 400, 500, 1000]) for (const c of casosCant) if (Number.isInteger((n * c.p) / 100)) opcionesCant.push({ n, c });
+  const { n: nCant, c: casoCant } = azar(opcionesCant);
+  const [mu2, s2] = azar([
+    [60, 10],
+    [500, 100],
+    [70, 5],
+    [150, 20],
+  ] as const);
+  const limitesCant = casoCant.texto.replace('μ − 2σ', String(mu2 - 2 * s2)).replace('μ + 2σ', String(mu2 + 2 * s2))
+    .replace('μ − σ', String(mu2 - s2)).replace('μ + σ', String(mu2 + s2)).replace('μ', String(mu2));
+  const respCant = (nCant * casoCant.p) / 100;
+
+  // Puntaje Z
+  const mu3 = azar([40, 45, 50, 55, 60, 65, 70, 75, 80]);
+  const s3 = azar([4, 5, 6, 8, 10, 12, 15]);
+  const z3 = azar([-2, -1, 1, 2, 3]);
+  const x3 = mu3 + z3 * s3;
+
+  // Comparar dos pruebas con Z (la nota mayor tiene el Z menor)
+  let comp = { muA: 0, sA: 0, zA: 0, notaA: 0, muB: 0, sB: 0, zB: 0, notaB: 0 };
+  for (let i = 0; i < 200; i++) {
+    const muA = azar([50, 55, 60, 65, 70]);
+    const sA = azar([4, 5, 6, 8]);
+    const zA = azar([1, 2, 3]);
+    const muB = azar([60, 65, 70, 75, 80]);
+    const sB = azar([10, 12, 15, 20]);
+    const zB = azar([1, 2]);
+    const notaA = muA + zA * sA;
+    const notaB = muB + zB * sB;
+    if (zA !== zB && (notaA - notaB) * (zA - zB) < 0) {
+      comp = { muA, sA, zA, notaA, muB, sB, zB, notaB };
+      break;
+    }
+  }
+  const [asigA, asigB] = barajar(['Matemática', 'Lenguaje', 'Química', 'Historia', 'Biología']).slice(0, 2) as [string, string];
+  const opcionesComp = [asigA, asigB, 'Igual en ambas'];
+  const mejor = comp.zA > comp.zB ? asigA : asigB;
+
+  // Varianza en vez de σ, o valor inusual
+  const mu5 = azar([50, 60, 70, 100]);
+  const s5 = azar([4, 5, 6, 8, 10, 12]);
+  const z5 = azar([-2, -1, 1, 2]);
+  const x5 = mu5 + z5 * s5;
+  const zInusual = azar([-3, -2.5, -1.5, -1, 1, 1.5, 2.5, 3]);
+  const xInusual = mu5 + zInusual * 10;
+  const esInusual = Math.abs(zInusual) > 2;
+  const opcionesInusual = ['Sí, porque |Z| > 2', 'No, porque |Z| ≤ 2', 'No se puede saber sin una tabla'];
+  const ultimo: EjercicioExtra = azar([
+    {
+      id: `norm-var-${mu5}-${s5}-${z5}`,
+      tipo: 'numero',
+      etiqueta: 'Varianza',
+      pregunta: `Una prueba tiene media ${mu5} y varianza σ² = ${s5 * s5}. ¿Cuál es el puntaje Z de quien sacó ${x5}? Escribe solo el número.`,
+      respuesta: z5,
+      permitirNegativo: true,
+      metodo: 'Te dan la varianza: primero saca σ = √σ². Después Z = (x − μ) ÷ σ.',
+      explicacion: `σ = √${s5 * s5} = ${s5}. Z = (${x5} − ${mu5}) ÷ ${s5} = ${menos(z5 * s5)} ÷ ${s5} = ${menos(z5)}.`,
+    },
+    {
+      id: `norm-inusual-${mu5}-${zInusual}`,
+      tipo: 'alternativas',
+      etiqueta: '¿Inusual?',
+      pregunta: `En una prueba con μ = ${mu5} y σ = 10, alguien sacó ${xInusual}. ¿Es un puntaje inusual?`,
+      opciones: opcionesInusual,
+      correcta: opcionesInusual[esInusual ? 0 : 1]!,
+      metodo: 'Calcula Z = (x − μ) ÷ σ. Un valor es inusual si |Z| > 2: queda fuera del 95% central.',
+      explicacion: `Z = (${xInusual} − ${mu5}) ÷ 10 = ${String(zInusual).replace('.', ',').replace('-', '−')}. ${esInusual ? '|Z| > 2: es inusual.' : '|Z| ≤ 2: no es inusual.'}`,
+    },
+  ] as EjercicioExtra[]);
+
+  return [
+    {
+      id: `norm-pct-${mu1}-${s1}-${casoPct.a}-${casoPct.b}`,
+      tipo: 'alternativas',
+      etiqueta: 'Regla 68-95-99,7',
+      pregunta: `Los puntajes siguen una distribución normal con μ = ${mu1} y σ = ${s1}. ¿Qué porcentaje obtuvo ${casoPct.texto}?`,
+      opciones: opcionesPct,
+      correcta: pct(casoPct.resp),
+      metodo: 'Escribe cada límite como μ ± algo de σ y suma las franjas: 34%, 13,5% y 2,35% desde el centro. Para «más de» o «menos de», parte desde el 50% de la mitad.',
+      explicacion: `${limites}: ${pct(casoPct.resp)}.`,
+    },
+    {
+      id: `norm-cant-${nCant}-${casoCant.p}-${mu2}`,
+      tipo: 'numero',
+      etiqueta: 'Cuántos',
+      pregunta: `${nCant} estudiantes rinden una prueba con puntajes N(${mu2}, ${s2}). ¿Cuántos sacaron ${limitesCant.replace('más que', 'más de').replace('menos que', 'menos de')}? Escribe solo el número.`,
+      respuesta: respCant,
+      metodo: 'Pasa los límites a μ ± σ, busca el porcentaje con la regla y multiplícalo por el total.',
+      explicacion: `${casoCant.texto.replace('más que', 'Más de').replace('menos que', 'Menos de').replace('entre', 'Entre')}: ${casoCant.como} ${String(casoCant.p / 100).replace('.', ',')} · ${nCant} = ${respCant}.`,
+    },
+    {
+      id: `norm-z-${mu3}-${s3}-${z3}`,
+      tipo: 'numero',
+      etiqueta: 'Puntaje Z',
+      pregunta: `En una prueba con μ = ${mu3} y σ = ${s3}, una estudiante sacó ${x3}. ¿Cuál es su puntaje Z? Escribe solo el número.`,
+      respuesta: z3,
+      permitirNegativo: true,
+      metodo: 'Z = (x − μ) ÷ σ: resta la media y divide por σ. Si la nota está bajo la media, Z es negativo.',
+      explicacion: `Z = (${x3} − ${mu3}) ÷ ${s3} = ${menos(z3 * s3)} ÷ ${s3} = ${menos(z3)}.`,
+    },
+    {
+      id: `norm-comp-${comp.notaA}-${comp.notaB}-${asigA.length}`,
+      tipo: 'alternativas',
+      etiqueta: 'Comparar',
+      pregunta: `Sofía sacó ${comp.notaA} en ${asigA} (μ = ${comp.muA}, σ = ${comp.sA}) y ${comp.notaB} en ${asigB} (μ = ${comp.muB}, σ = ${comp.sB}). ¿En qué prueba tuvo mejor desempeño respecto de su curso?`,
+      opciones: opcionesComp,
+      correcta: mejor,
+      metodo: 'No compares las notas: calcula el Z de cada prueba. Gana el Z mayor.',
+      explicacion: `${asigA}: Z = (${comp.notaA} − ${comp.muA}) ÷ ${comp.sA} = ${comp.zA}. ${asigB}: Z = (${comp.notaB} − ${comp.muB}) ÷ ${comp.sB} = ${comp.zB}. Mejor en ${mejor}.`,
+    },
+    ultimo,
+  ];
+}
+
 function generarConceptosProbabilidad(): EjercicioExtra[] {
   const nMonedas = azar([2, 3]);
   const totalMonedas = 2 ** nMonedas;
@@ -5166,6 +5319,27 @@ function generarConclusionAlgebra(): EjercicioExtra[] {
   });
 }
 
+/** L36: la conclusión de Probabilidad y Estadística mezcla un ejercicio de cinco generadores distintos del eje. */
+function generarConclusionProbabilidad(): EjercicioExtra[] {
+  const fuentes = barajar([
+    generarConceptosProbabilidad,
+    generarProbabilidadSimple,
+    generarReglasProbabilidad,
+    generarEstadisticaDescriptiva,
+    generarTablasGraficos,
+    generarMedidasPosicion,
+    generarProbabilidadCondicional,
+    generarPermutacionCombinatoria,
+    generarMedidasDispersion,
+    generarDistribucionBinomial,
+    generarDistribucionNormal,
+  ]).slice(0, 5);
+  return fuentes.map((f, i) => {
+    const e = azar(f());
+    return { ...e, id: `l36-${i}-${e.id}` };
+  });
+}
+
 export function tienePracticaExtra(leccionId: number): boolean {
   return (
     leccionId === 1 ||
@@ -5209,10 +5383,12 @@ export function tienePracticaExtra(leccionId: number): boolean {
     leccionId === 32 ||
     leccionId === 34 ||
     leccionId === 35 ||
+    leccionId === 46 ||
     leccionId === 33 ||
     leccionId === 56 ||
     leccionId === 42 ||
     leccionId === 29 ||
+    leccionId === 36 ||
     leccionId === 40 ||
     leccionId === 49 ||
     leccionId === 50 ||
@@ -5262,10 +5438,12 @@ export function generarTandaPractica(leccionId: number): EjercicioExtra[] {
   if (leccionId === 32) return generarPermutacionCombinatoria();
   if (leccionId === 34) return generarMedidasDispersion();
   if (leccionId === 35) return generarDistribucionBinomial();
+  if (leccionId === 46) return generarDistribucionNormal();
   if (leccionId === 33) return generarEstadisticaDescriptiva();
   if (leccionId === 56) return generarTablasGraficos();
   if (leccionId === 42) return generarMedidasPosicion();
   if (leccionId === 29) return generarConceptosProbabilidad();
+  if (leccionId === 36) return generarConclusionProbabilidad();
   if (leccionId === 40) return generarProporcionalidad();
   if (leccionId === 49) return generarOperatoria();
   if (leccionId === 50) return generarRaicesEnesimas();

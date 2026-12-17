@@ -3,6 +3,8 @@ import { EscenaEncuestaIntro, GraficoProbabilidadCondicional } from '@/component
 import { EscenaCargosIntro, GraficoPermutacionCombinatoria } from '@/components/actividad/escena-permutacion-combinatoria';
 import { EscenaLanzamientoIntro, GraficoMedidasDispersion } from '@/components/actividad/escena-medidas-dispersion';
 import { EscenaPenalesIntro, GraficoDistribucionBinomial } from '@/components/actividad/escena-distribucion-binomial';
+import { EscenaGaltonIntro, GraficoDistribucionNormal } from '@/components/actividad/escena-distribucion-normal';
+import { EscenaCarteleraIntro, GraficoMapaProbabilidad } from '@/components/actividad/escena-conclusion-probabilidad';
 import { EscenaNotasIntro, GraficoEstadisticaDescriptiva } from '@/components/actividad/escena-estadistica-descriptiva';
 import { EscenaHorasIntro, GraficoTablasGraficos } from '@/components/actividad/escena-tablas-graficos';
 import { EscenaViajeIntro, GraficoMedidasPosicion } from '@/components/actividad/escena-medidas-posicion';
@@ -688,6 +690,10 @@ export function ActividadCompletarPaso({
                   <EscenaEncuestaIntro onMeta={completarIntro} />
                 ) : actividad.intro.tipo === 'binomial-penales' ? (
                   <EscenaPenalesIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'normal-galton' ? (
+                  <EscenaGaltonIntro onMeta={completarIntro} />
+                ) : actividad.intro.tipo === 'conclusion-prob-cartelera' ? (
+                  <EscenaCarteleraIntro onMeta={completarIntro} />
                 ) : actividad.intro.tipo === 'dispersion-lanzamiento' ? (
                   <EscenaLanzamientoIntro onMeta={completarIntro} />
                 ) : actividad.intro.tipo === 'combinatoria-cargos' ? (
@@ -758,6 +764,10 @@ export function ActividadCompletarPaso({
                     <GraficoProbabilidadCondicional />
                   ) : actividad.grafico === 'distribucion-binomial' ? (
                     <GraficoDistribucionBinomial />
+                  ) : actividad.grafico === 'distribucion-normal' ? (
+                    <GraficoDistribucionNormal />
+                  ) : actividad.grafico === 'conclusion-prob-mapa' ? (
+                    <GraficoMapaProbabilidad />
                   ) : actividad.grafico === 'medidas-dispersion' ? (
                     <GraficoMedidasDispersion />
                   ) : actividad.grafico === 'permutacion-combinatoria' ? (
