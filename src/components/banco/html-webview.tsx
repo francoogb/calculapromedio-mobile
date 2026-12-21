@@ -2,6 +2,8 @@ import { createElement, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import { VisorImagen } from '@/components/banco/visor-imagen';
+
 /**
  * Muestra el HTML del banco (enunciados y soluciones: tablas, SVG, exponentes) sobre una
  * tarjeta clara y con la altura ajustada al contenido, para que la pantalla haga el scroll.
@@ -25,16 +27,26 @@ const CSS = `
   .q-ask { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: #f3e8ff;
            color: #3b0764; font-weight: 700; }
   blockquote { margin: 12px 0; padding: 8px 14px; background: #f8fafc; border-radius: 6px; }
+  .ampliable { cursor: zoom-in; }
+  img.ampliable { max-height: none !important; height: auto !important; }
+  /* Texto discreto; gris medio que se lee sobre fondo claro y oscuro (los temas no lo pisan) */
+  .ampliar { display: flex; width: fit-content; align-items: center; justify-content: center; gap: 5px;
+             margin: 10px auto 14px; background: none !important; font-size: 12px; font-weight: 600; cursor: zoom-in; }
+  .ampliar, .ampliar span { color: #94a3b8 !important; }
+  .ampliar svg { display: inline; width: 14px; height: 14px; margin: 0; padding: 0; border-radius: 0;
+                 background: none !important; }
 `;
 
 /** Tema oscuro: las soluciones traen estilos pensados para fondo blanco, se corrigen aquí. */
 const CSS_OSCURO = `
-  body, p, span, li, td, th, blockquote, em, i, b { color: #e2e8f0 !important; }
-  strong { color: #ffffff !important; }
+  body, p, span, li, td, th, blockquote, em, i, b, div, small, font, sup, sub, figcaption { color: #e2e8f0 !important; }
+  strong, h1, h2, h3, h4, h5 { color: #ffffff !important; }
+  svg *, svg text { color: initial !important; }
   p { margin: 0 0 14px !important; font-size: 15px !important; line-height: 1.6 !important; }
   th, td { border-color: #334155 !important; }
   th { background: #1e293b !important; }
-  blockquote, [style*="background"] { background: rgba(255,255,255,0.07) !important; }
+  blockquote, [style*="background"]:not(svg, svg *, img) { background: rgba(255,255,255,0.07) !important; }
+  [style*="border-left"] { border-left-color: #a78bfa !important; }
   blockquote, p[style*="background"] { border-radius: 8px !important; }
   svg, img { background: #ffffff; border-radius: 8px; padding: 6px; }
 `;
@@ -64,6 +76,78 @@ const MEDIR = `
   true;
 `;
 
+/** Lupa de la etiqueta «Toca para ampliar». */
+const LUPA =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5"/></svg>';
+
+/**
+ * Si la imagen vive en un contenedor flex en fila (p. ej. la pirámide de Operatoria combinada),
+ * la etiqueta quedaría al lado y la aplastaría: el contenedor pasa a columna para que vaya debajo.
+ */
+function apilar(padre: HTMLElement | null) {
+  if (!padre) return;
+  const estilo = getComputedStyle(padre);
+  if (estilo.display.includes('flex') && estilo.flexDirection.startsWith('row')) {
+    padre.style.flexDirection = 'column';
+    padre.style.alignItems = 'center';
+  }
+}
+
+/**
+ * Hace ampliables las imágenes y los gráficos (SVG de primer nivel, sin contar íconos chicos):
+ * agrega «Toca para ampliar» bajo cada uno y, al tocarlos, avisa a React Native con su HTML.
+ * Se usa igual en el WebView (script inyectado) y en el iframe de la vista web.
+ */
+function prepararAmpliables(doc: Document, enviar: (html: string) => void) {
+  const lista = Array.from(doc.querySelectorAll('img, svg')).filter(
+    (e) => !e.parentElement?.closest('svg') && !e.closest('.ampliar'),
+  );
+  lista.forEach((e) => {
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.width < 60) return;
+    const html = e.tagName === 'IMG' ? `<img src="${(e as HTMLImageElement).src}" alt="">` : e.outerHTML;
+    const etiqueta = doc.createElement('div');
+    etiqueta.className = 'ampliar';
+    etiqueta.innerHTML = `${LUPA}<span>Toca para ampliar</span>`;
+    e.insertAdjacentElement('afterend', etiqueta);
+    apilar(e.parentElement);
+    e.classList.add('ampliable');
+    e.addEventListener('click', () => enviar(html));
+    etiqueta.addEventListener('click', () => enviar(html));
+  });
+}
+
+/** Versión inyectable en el WebView (el código de la app no se puede pasar como texto en Hermes). */
+const AMPLIAR = `
+  (function () {
+    var LUPA = ${JSON.stringify(LUPA)};
+    var lista = [].slice.call(document.querySelectorAll('img, svg')).filter(function (e) {
+      return !(e.parentElement && e.parentElement.closest('svg'));
+    });
+    lista.forEach(function (e) {
+      var r = e.getBoundingClientRect();
+      if (r.width > 0 && r.width < 60) return;
+      var html = e.tagName === 'IMG' ? '<img src="' + e.src + '" alt="">' : e.outerHTML;
+      var enviar = function () { window.ReactNativeWebView.postMessage(JSON.stringify({ imagen: html })); };
+      var etiqueta = document.createElement('div');
+      etiqueta.className = 'ampliar';
+      etiqueta.innerHTML = LUPA + '<span>Toca para ampliar</span>';
+      e.insertAdjacentElement('afterend', etiqueta);
+      var p = e.parentElement;
+      if (p) {
+        var cs = getComputedStyle(p);
+        if (cs.display.indexOf('flex') >= 0 && cs.flexDirection.indexOf('row') === 0) {
+          p.style.flexDirection = 'column';
+          p.style.alignItems = 'center';
+        }
+      }
+      e.classList.add('ampliable');
+      e.addEventListener('click', enviar);
+      etiqueta.addEventListener('click', enviar);
+    });
+  })();
+`;
+
 type Props = {
   html: string;
   /** SVG en línea que se muestra después del texto. */
@@ -78,6 +162,8 @@ type Props = {
 
 export function HtmlWebView({ html, svg, imagenUrl, alturaMinima = 60, tema = 'claro' }: Props) {
   const [altura, setAltura] = useState(alturaMinima);
+  // HTML de la imagen abierta en el visor a pantalla completa
+  const [ampliada, setAmpliada] = useState<string | null>(null);
 
   const documento = useMemo(
     () => `<!doctype html><html><head><meta charset="utf-8">
@@ -89,7 +175,17 @@ export function HtmlWebView({ html, svg, imagenUrl, alturaMinima = 60, tema = 'c
   );
 
   const alMensaje = (e: WebViewMessageEvent) => {
-    const valor = Number(e.nativeEvent.data);
+    const dato = e.nativeEvent.data;
+    if (dato.startsWith('{')) {
+      try {
+        const { imagen } = JSON.parse(dato) as { imagen?: string };
+        if (imagen) setAmpliada(imagen);
+      } catch {
+        // Mensaje que no es de la imagen: se ignora
+      }
+      return;
+    }
+    const valor = Number(dato);
     if (Number.isFinite(valor) && valor > 0) setAltura(Math.ceil(valor));
   };
 
@@ -103,10 +199,13 @@ export function HtmlWebView({ html, svg, imagenUrl, alturaMinima = 60, tema = 'c
           scrolling: 'no',
           style: { border: 0, width: '100%', height: '100%', background: 'transparent' },
           onLoad: (e: { currentTarget: HTMLIFrameElement }) => {
-            const alto = e.currentTarget.contentDocument?.documentElement.scrollHeight;
+            const doc = e.currentTarget.contentDocument;
+            if (doc) prepararAmpliables(doc, setAmpliada);
+            const alto = doc?.documentElement.scrollHeight;
             if (alto && alto > 0) setAltura(alto);
           },
         })}
+        <VisorImagen html={ampliada} onCerrar={() => setAmpliada(null)} />
       </View>
     );
   }
@@ -116,7 +215,7 @@ export function HtmlWebView({ html, svg, imagenUrl, alturaMinima = 60, tema = 'c
       <WebView
         originWhitelist={['*']}
         source={{ html: documento }}
-        injectedJavaScript={MEDIR}
+        injectedJavaScript={AMPLIAR + MEDIR}
         onMessage={alMensaje}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
@@ -124,6 +223,7 @@ export function HtmlWebView({ html, svg, imagenUrl, alturaMinima = 60, tema = 'c
         onShouldStartLoadWithRequest={(req) => !/^https?:/i.test(req.url)}
         style={styles.webview}
       />
+      <VisorImagen html={ampliada} onCerrar={() => setAmpliada(null)} />
     </View>
   );
 }

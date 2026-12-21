@@ -126,7 +126,7 @@ function Contenido({ id }: { id: number }) {
           <View style={{ gap: 12 }}>
             {bloques.map((b, i) => (
               <View key={i} style={styles.tarjetaClara}>
-                <HtmlWebView html={b} />
+                <HtmlWebView html={b} tema="oscuro" />
               </View>
             ))}
           </View>
@@ -159,7 +159,7 @@ function Contenido({ id }: { id: number }) {
                       </Pressable>
                       {abierto && (
                         <View style={[styles.tarjetaClara, { margin: 10, marginTop: 0 }]}>
-                          <HtmlWebView key={`e-${i}`} html={e.contenido_html} />
+                          <HtmlWebView key={`e-${i}`} html={e.contenido_html} tema="oscuro" />
                         </View>
                       )}
                     </View>
@@ -279,7 +279,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chipTexto: { color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
-  tarjetaClara: { backgroundColor: '#ffffff', borderRadius: 16, padding: 14 },
+  // Contenido de la lección en modo oscuro, como la Biblioteca
+  tarjetaClara: { backgroundColor: colors.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.border },
   seccion: { color: colors.text, fontSize: 17, fontWeight: '800', marginTop: 6 },
   lista: { borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   item: { padding: 14, gap: 4 },
