@@ -589,7 +589,7 @@ export default function HomeScreen() {
                   titulo: 'Videos explicativos',
                   desc: 'El video de cada lección, por eje y nivel, para aprender a tu ritmo.',
                   icono: 'play-circle' as const,
-                  tono: { claro: '#fca5a5', base: '#b91c1c' },
+                  tono: { claro: '#f9a8d4', base: '#db2777' },
                   etiqueta: 'Video',
                   ruta: '/videos' as Href,
                 },

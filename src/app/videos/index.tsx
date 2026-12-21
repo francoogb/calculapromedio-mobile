@@ -95,7 +95,7 @@ function Videos() {
           style={({ pressed }) => [styles.volver, pressed && { opacity: 0.6 }]}>
           <Ionicons name="arrow-back" size={22} color="#ffffff" />
         </Pressable>
-        <LinearGradient colors={['#f87171', '#b91c1c']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
+        <LinearGradient colors={['#f472b6', '#be185d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.logo}>
           <Ionicons name="play" size={26} color="#ffffff" />
         </LinearGradient>
         <View style={{ flex: 1 }}>
