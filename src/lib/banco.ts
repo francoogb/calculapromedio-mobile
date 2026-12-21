@@ -28,6 +28,21 @@ export type ErroresBanco = {
     por_dificultad: (Omit<MetricasEje, 'eje'> & { dificultad: Dificultad })[];
     subtemas_debiles: { eje: string; subtema: string; respondidas: number; falladas: number }[];
   };
+  /** Lo que el Tutor dice de cada eje, armado con tus datos en el servidor (sin IA). */
+  diagnosticos?: DiagnosticoEje[];
+};
+
+export type DiagnosticoEje = {
+  eje: string;
+  respondidas: number;
+  falladas: number;
+  acierto: number;
+  /** Falladas que todavía no acierta en el repaso. */
+  pendientes: number;
+  subtemas: { subtema: string; respondidas: number; falladas: number; leccion_id: number | null; leccion: string | null }[];
+  dificultad_debil: { dificultad: Dificultad; respondidas: number; acierto: number } | null;
+  leccion: { id: number; titulo: string } | null;
+  texto: string;
 };
 
 export type Alternativa = { id: number; texto: string };
@@ -84,6 +99,11 @@ export const EJE_TODOS = 'todos';
 /** Cuántas preguntas tiene falladas el usuario, total y por eje. */
 export function cargarErrores(): Promise<ErroresBanco> {
   return apiFetch<ErroresBanco>('/banco/errores');
+}
+
+/** El Tutor (IA) analiza los errores de un eje y explica el patrón. Gasta 1 consulta. */
+export function pedirDiagnosticoIa(eje: string): Promise<{ texto: string; restantes: number }> {
+  return apiFetch('/banco/errores/diagnostico', { method: 'POST', body: { eje } });
 }
 
 /** Ejes del banco con su cantidad por dificultad y el progreso del usuario. */
