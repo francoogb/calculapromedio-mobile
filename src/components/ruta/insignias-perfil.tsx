@@ -10,7 +10,7 @@ const colors = Colors.dark;
 
 /**
  * «Insignias de la Ruta» en el perfil: una por eje. Las ganadas se ven con su metal y la fecha; las
- * pendientes, en gris con candado y qué falta (completar el eje o rendir la prueba).
+ * pendientes, en gris con candado y qué falta (completar el eje o rendir la Mini-PAES).
  */
 export function InsigniasPerfil() {
   const [insignias, setInsignias] = useState<InsigniaEje[] | null>(null);
@@ -48,9 +48,9 @@ export function InsigniasPerfil() {
           {insignias.map((i) => {
             const fecha = i.obtenida_el ? i.obtenida_el.slice(0, 10).split('-').reverse().join('-') : null;
             const estado = i.metal
-              ? `${NOMBRE_METAL[i.metal]} · ${i.porcentaje} %`
+              ? `${NOMBRE_METAL[i.metal]} · ${i.mejor_puntaje ? `${i.mejor_puntaje} pts` : `${i.porcentaje} %`}`
               : i.completo
-                ? 'Prueba disponible'
+                ? 'Mini-PAES disponible'
                 : 'Completa el eje';
             return (
               <Pressable

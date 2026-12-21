@@ -253,7 +253,11 @@ function Ruta() {
                 color={color}
                 onAbrir={abrir}
                 onActual={irAActual}
-                meta={insigniaActual ? { eje: insigniaActual.eje, completo: insigniaActual.completo, metal: insigniaActual.metal } : undefined}
+                meta={
+                  insigniaActual
+                    ? { eje: insigniaActual.eje, completo: insigniaActual.completo, metal: insigniaActual.metal, mejorPuntaje: insigniaActual.mejor_puntaje }
+                    : undefined
+                }
                 onMeta={abrirPrueba}
               />
             )}

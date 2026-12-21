@@ -108,8 +108,8 @@ type Props = {
   onAbrir: (id: number) => void;
   /** Avisa la posición vertical de la lección actual, para llevar el scroll hasta ella. */
   onActual?: (y: number) => void;
-  /** Estado de la «Prueba del eje» en la meta (si no viene, la meta es solo decorativa). */
-  meta?: { eje: ClaveEje; completo: boolean; metal: Metal | null };
+  /** Estado de la «Mini-PAES del eje» en la meta (si no viene, la meta es solo decorativa). */
+  meta?: { eje: ClaveEje; completo: boolean; metal: Metal | null; mejorPuntaje?: number | null };
   onMeta?: () => void;
 };
 
@@ -461,7 +461,7 @@ export function Camino({ lecciones, color, onAbrir, onActual, meta, onMeta }: Pr
             }
 
             if (f.tipo === 'meta') {
-              // Con la prueba: bloqueada hasta completar el eje, desbloqueada (brilla) o con la insignia ganada
+              // Con la Mini-PAES: bloqueada hasta completar el eje, desbloqueada (brilla) o con la insignia ganada
               const abierta = !!meta?.completo;
               const ganada = meta?.metal ?? null;
               const titulo = !meta
@@ -471,17 +471,17 @@ export function Camino({ lecciones, color, onAbrir, onActual, meta, onMeta }: Pr
                 : ganada
                   ? `Insignia de ${NOMBRE_METAL[ganada].toLowerCase()}`
                   : abierta
-                    ? '¡Prueba del eje!'
+                    ? '¡Mini-PAES del eje!'
                     : 'Meta del eje';
               const sub = !meta
                 ? null
                 : ganada
                   ? ganada === 'oro'
-                    ? 'Toca para rendirla otra vez'
-                    : 'Toca para subir de nivel'
+                    ? `${meta.mejorPuntaje ? `Mejor: ${meta.mejorPuntaje} pts · ` : ''}toca para rendirla otra vez`
+                    : `${meta.mejorPuntaje ? `Mejor: ${meta.mejorPuntaje} pts · ` : ''}toca para subir de nivel`
                   : abierta
-                    ? 'Toca para ganar tu insignia'
-                    : 'Completa el eje para desbloquear la prueba';
+                    ? 'Toca para ganar tu medalla'
+                    : 'Completa el eje para desbloquear la Mini-PAES';
               const contenido = (
                 <>
                   <View style={styles.orbeCaja}>
