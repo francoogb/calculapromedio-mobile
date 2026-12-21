@@ -102,9 +102,9 @@ La guía original propone sufijos por tipo de archivo (`Login.view.tsx`, `Login.
 - Tema 100% oscuro. Dentro de una calculadora, **un solo acento** (`Acento` indigo); los únicos colores extra son los estados (`TONOS`: ok / info / warning / error).
 - Íconos: `@expo/vector-icons/Ionicons` (lucide fue descartado por fallas en Metro).
 - Íconos y colores por calculadora salen de **`ESTILO_CARD`** — una sola fuente para home, listado, header y favoritos.
-- **Tarjetas de lista: siempre `TarjetaLista`** (`components/tarjeta-lista.tsx`, diseño de la Biblioteca, adoptado el 2026-12-08 para toda la app). Ícono de 56 px con degradado, fondo y borde teñidos del color del ítem, título, descripción, pastilla de categoría y flecha. Props: `tono` (`{ claro, base }`, o `tonoDesde(color)` si el ítem tiene un solo color), `etiqueta` (pastilla), `hecho` (check verde en vez de flecha), `insignia` («Pronto»), `deshabilitada` y `children` bajo la descripción (por ejemplo, una barra de progreso). No crear cards de lista propios.
-  - Ya lo usan: inicio (calculadoras principales y bloque PAES), Banco (ejes) y Calculadoras (todas).
-  - Pendiente de migrar (revisar una por una, tienen otra estructura): mazos de Tarjetas de estudio, filas por eje de Mis errores, temas de Crear ejercicio con el Tutor y filas del Perfil.
+- **Tarjetas de lista: siempre `TarjetaLista`** (`components/tarjeta-lista.tsx`, diseño de la Biblioteca, adoptado el 2026-12-08 para toda la app). Ícono de 56 px con degradado, fondo y borde teñidos del color del ítem, título, descripción, pastilla de categoría y flecha. Props: `tono` (`{ claro, base }`, o `tonoDesde(color)` si el ítem tiene un solo color), `etiqueta` (pastilla), `hecho` (check verde en vez de flecha), `insignia` («Pronto»), `deshabilitada`, `desplegada` (flecha hacia abajo o arriba para tarjetas que despliegan contenido) y `children` bajo la descripción (por ejemplo, una barra de progreso). No crear cards de lista propios.
+  - Ya lo usan: inicio (calculadoras principales y bloque PAES), Banco (ejes), Calculadoras (todas) y Crear ejercicio con el Tutor (ejes; se despliegan con `desplegada`).
+  - Pendiente de migrar (revisar una por una, tienen otra estructura): mazos de Tarjetas de estudio, filas por eje de Mis errores y filas del Perfil.
 
 **Calculadoras**
 - Toda calculadora nueva: usar `PantallaCalculadora` + `usePantallaCalculo` y agregarla al catálogo (`constants/calculadoras.ts` + `ESTILO_CARD`).

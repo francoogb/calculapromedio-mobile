@@ -33,17 +33,21 @@ export function TarjetaLista({
   titulo,
   desc,
   icono,
+  glifo,
   tono,
   etiqueta,
   hecho,
   deshabilitada,
   insignia,
+  desplegada,
   children,
   onPress,
 }: {
   titulo: string;
   desc?: string;
   icono: keyof typeof Ionicons.glyphMap;
+  /** Símbolo del tema (ℤ, %, x²…) en lugar del ícono, como en la Biblioteca y las Flashcards. */
+  glifo?: string | null;
   tono: Tono;
   etiqueta?: string;
   /** Muestra un check verde en lugar de la flecha. */
@@ -51,6 +55,8 @@ export function TarjetaLista({
   deshabilitada?: boolean;
   /** Texto corto junto al título (por ejemplo «Pronto»). */
   insignia?: string;
+  /** Tarjeta que despliega contenido debajo: flecha hacia abajo (cerrada) o hacia arriba (abierta). */
+  desplegada?: boolean;
   children?: ReactNode;
   onPress?: () => void;
 }) {
@@ -59,7 +65,7 @@ export function TarjetaLista({
       onPress={onPress}
       disabled={deshabilitada}
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!deshabilitada }}
+      accessibilityState={{ disabled: !!deshabilitada, ...(desplegada !== undefined && { expanded: desplegada }) }}
       accessibilityLabel={desc ? `${titulo}. ${desc}` : titulo}
       style={({ pressed }) => [
         styles.tarjeta,
@@ -72,7 +78,13 @@ export function TarjetaLista({
         style={StyleSheet.absoluteFill}
       />
       <LinearGradient colors={[tono.claro, tono.base]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.icono}>
-        <Ionicons name={icono} size={26} color="#ffffff" />
+        {glifo ? (
+          <Text style={styles.glifo} adjustsFontSizeToFit numberOfLines={1}>
+            {glifo}
+          </Text>
+        ) : (
+          <Ionicons name={icono} size={26} color="#ffffff" />
+        )}
       </LinearGradient>
       <View style={styles.cuerpo}>
         <View style={styles.filaTitulo}>
@@ -98,7 +110,7 @@ export function TarjetaLista({
         )}
       </View>
       <Ionicons
-        name={hecho ? 'checkmark-circle' : 'chevron-forward'}
+        name={hecho ? 'checkmark-circle' : desplegada === undefined ? 'chevron-forward' : desplegada ? 'chevron-up' : 'chevron-down'}
         size={hecho ? 24 : 20}
         color={hecho ? '#4ade80' : colors.textSecondary}
         style={styles.flecha}
@@ -120,6 +132,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   icono: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  glifo: { color: '#ffffff', fontSize: 22, fontWeight: '800', paddingHorizontal: 4 },
   cuerpo: { flex: 1, gap: 4 },
   filaTitulo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titulo: { color: '#ffffff', fontSize: 16, fontWeight: '800', flexShrink: 1 },

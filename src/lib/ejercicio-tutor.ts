@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api';
 import type { Alternativa, Dificultad, Nivel } from '@/lib/banco';
+import type { MensajeTutor, RespuestaTutor as RespuestaChat } from '@/lib/tutor';
 
 /**
  * «Crear ejercicio con el Tutor»: ejercicios generados por IA, verificados en el servidor y
@@ -21,7 +22,7 @@ export type EjeTutor = {
 export type TemasTutor = {
   nivel: Nivel;
   tope: number;
-  /** Consultas al Tutor que quedan hoy (crear un ejercicio nuevo gasta una). */
+  /** Ejercicios que la persona todavía puede crear hoy (tope diario y cupo del Tutor). */
   restantes: number;
   ejes: EjeTutor[];
 };
@@ -68,10 +69,26 @@ export function cargarTemasTutor(nivel: Nivel): Promise<TemasTutor> {
   return apiFetch<TemasTutor>(`/tutor/ejercicios/temas?nivel=${nivel}`);
 }
 
-export function pedirEjercicio(temarioId: string, dificultad: Dificultad): Promise<EntregaEjercicio> {
+/**
+ * `soloGuardado`: entrega uno guardado sin crear (404 si el tema no tiene ninguno).
+ * `nuevo`: el Tutor crea uno aunque queden guardados sin responder (gasta 1 consulta).
+ * `excluir`: ejercicios ya vistos en la sesión, para que no vuelva a entregar el mismo.
+ */
+export function pedirEjercicio(
+  temarioId: string,
+  dificultad: Dificultad,
+  { soloGuardado = false, nuevo = false, excluir = [] }: { soloGuardado?: boolean; nuevo?: boolean; excluir?: number[] } = {},
+): Promise<EntregaEjercicio> {
   return apiFetch<EntregaEjercicio>('/tutor/ejercicio', {
     method: 'POST',
-    body: { temario_id: temarioId, dificultad },
+    body: {
+      temario_id: temarioId,
+      dificultad,
+      ...(soloGuardado && { solo_guardado: true }),
+      ...(nuevo && { nuevo: true }),
+      // El servidor acepta hasta 100: se mandan los más recientes
+      ...(excluir.length > 0 && { excluir: excluir.slice(-100) }),
+    },
   });
 }
 
@@ -86,5 +103,13 @@ export function reportarEjercicio(id: number, motivo: MotivoReporte, comentario?
   return apiFetch(`/tutor/ejercicio/${id}/reporte`, {
     method: 'POST',
     body: { motivo, comentario: comentario || null },
+  });
+}
+
+/** Chat del Tutor sobre un ejercicio ya respondido (gasta el cupo diario del Tutor). */
+export function explicarEjercicio(id: number, mensajes: MensajeTutor[]): Promise<RespuestaChat> {
+  return apiFetch<RespuestaChat>(`/tutor/ejercicio/${id}/explicar`, {
+    method: 'POST',
+    body: mensajes.length ? { messages: mensajes } : {},
   });
 }

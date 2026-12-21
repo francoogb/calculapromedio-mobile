@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors, Spacing } from '@/constants/theme';
 import { ApiError } from '@/lib/api';
-import { preguntarTutor, valorarRespuestaTutor, type MensajeTutor } from '@/lib/tutor';
+import { preguntarTutor, valorarRespuestaTutor, type MensajeTutor, type RespuestaTutor } from '@/lib/tutor';
 
 const colors = Colors.dark;
 const IMAGEN_TUTOR = require('../../../assets/images/tutor-ia.png');
@@ -31,6 +31,8 @@ type Props = {
   respondida: boolean;
   /** Si ya respondió, indica si falló: cambia los atajos que se ofrecen. */
   fallo: boolean;
+  /** Otra fuente de respuestas (por ejemplo, un ejercicio creado por el Tutor); por defecto, el banco. */
+  consultar?: (mensajes: MensajeTutor[]) => Promise<RespuestaTutor>;
 };
 
 type Valoracion = 'util' | 'reportada';
@@ -40,7 +42,7 @@ type Valoracion = 'util' | 'reportada';
  * modo guía (pistas, sin revelar la respuesta); después explica la solución. Las consultas
  * cuentan para el cupo diario.
  */
-export function TutorPanel({ visible, onCerrar, preguntaId, respuestaUsuario, respondida, fallo }: Props) {
+export function TutorPanel({ visible, onCerrar, preguntaId, respuestaUsuario, respondida, fallo, consultar }: Props) {
   const insets = useSafeAreaInsets();
   const [mensajes, setMensajes] = useState<MensajeTutor[]>([]);
   // Id de registro y valoración de cada respuesta del tutor, por posición del mensaje
@@ -59,7 +61,9 @@ export function TutorPanel({ visible, onCerrar, preguntaId, respuestaUsuario, re
     setCargando(true);
     setError(null);
     try {
-      const r = await preguntarTutor({ preguntaId, respuestaUsuario, mensajes: historial });
+      const r = consultar
+        ? await consultar(historial)
+        : await preguntarTutor({ preguntaId, respuestaUsuario, mensajes: historial });
       setMensajes([...historial, { role: 'assistant', content: r.explanation }]);
       if (r.log_id) setRegistros((m) => ({ ...m, [historial.length]: r.log_id as number }));
       setRestantes(r.remaining);

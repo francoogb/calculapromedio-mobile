@@ -1,20 +1,23 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CabeceraPantalla } from '@/components/banco/cabecera-pantalla';
 import { HtmlWebView } from '@/components/banco/html-webview';
+import { TutorPanel } from '@/components/banco/tutor-panel';
 import { RequiereCuenta } from '@/components/banco/requiere-cuenta';
 import { CargandoEjercicio } from '@/components/ejercicio-tutor/cargando-ejercicio';
+import { TutorEscribiendo } from '@/components/ejercicio-tutor/tutor-escribiendo';
 import { Colors, ContenidoCentrado, Spacing } from '@/constants/theme';
 import { useSesion } from '@/context/sesion';
 import { ApiError } from '@/lib/api';
 import type { Dificultad } from '@/lib/banco';
 import {
+  explicarEjercicio,
   MOTIVOS_REPORTE,
   pedirEjercicio,
   reportarEjercicio,
@@ -27,19 +30,118 @@ import {
 const colors = Colors.dark;
 const ACENTO = '#e879f9';
 const LETRAS = ['A', 'B', 'C', 'D'];
+const IMAGEN_TUTOR = require('../../../assets/images/tutor-ia.png');
 const ETIQUETA_DIFICULTAD: Record<string, string> = { facil: 'Fácil', medio: 'Medio', dificil: 'Difícil' };
 const COLOR_DIFICULTAD: Record<string, string> = { facil: '#22c55e', medio: '#fbbf24', dificil: '#f87171' };
 
-/** Un ejercicio del Tutor a la vez; «Otro ejercicio» pide el siguiente del mismo tema. */
+const mensajeError = (e: unknown) => (e instanceof ApiError ? e.message : 'No pudimos traer el ejercicio.');
+const nuevoItem = (r: EntregaEjercicio): Item => ({ entrega: r, elegida: null, resultado: null, reportado: false });
+
+/** Un ejercicio de la sesión con lo que el estudiante hizo en él (para volver atrás sin perderlo). */
+type Item = {
+  entrega: EntregaEjercicio;
+  elegida: number | null;
+  resultado: RespuestaTutor | null;
+  reportado: boolean;
+};
+
+/** Pantalla «no quedan ejercicios»: solo desde aquí se pide al Tutor que cree uno. */
+type Fin = {
+  /** Uno ya respondido que se puede repasar (el tema no tiene más sin responder). */
+  repaso: EntregaEjercicio | null;
+  error: string | null;
+};
+
+/**
+ * Ejercicios del Tutor de un tema, uno a la vez, con Anterior y Siguiente. «Siguiente» trae el
+ * próximo guardado que no se haya visto en la sesión. Cuando no queda ninguno aparece la pantalla
+ * para generar otro con el Tutor: nunca se crea uno sin que el estudiante lo pida.
+ */
 export default function EjercicioTutorPractica() {
   const { usuario, cargando: cargandoSesion } = useSesion();
-  const { tema, dificultad, titulo } = useLocalSearchParams<{ tema: string; dificultad: Dificultad; titulo?: string }>();
-  // Cambiar la key pide un ejercicio nuevo
-  const [ronda, setRonda] = useState(0);
-  const [marcador, setMarcador] = useState({ correctas: 0, total: 0 });
+  const params = useLocalSearchParams<{ tema: string; dificultad: Dificultad; titulo?: string; restantes?: string }>();
+  const { tema, dificultad, titulo } = params;
+  const [items, setItems] = useState<Item[]>([]);
+  const [pos, setPos] = useState(0);
+  const [cargando, setCargando] = useState<'guardado' | 'crear' | null>('guardado');
+  const [error, setError] = useState<string | null>(null);
+  const [finTema, setFinTema] = useState<Fin | null>(null);
+  // Ejercicios que todavía se pueden crear hoy (lo informa cada entrega)
+  const [restantes, setRestantes] = useState(Number(params.restantes ?? 0));
+
+  // Primer ejercicio: uno guardado; si no hay, la pantalla para generarlo
+  useEffect(() => {
+    let activo = true;
+    pedirEjercicio(tema, dificultad, { soloGuardado: true })
+      .then((r) => {
+        if (!activo) return;
+        setRestantes(r.restantes);
+        if (r.repetido) setFinTema({ repaso: r, error: null });
+        else setItems([nuevoItem(r)]);
+      })
+      .catch((e) => {
+        if (!activo) return;
+        if (e instanceof ApiError && e.status === 404) setFinTema({ repaso: null, error: null });
+        else setError(mensajeError(e));
+      })
+      .finally(() => activo && setCargando(null));
+    return () => {
+      activo = false;
+    };
+  }, [tema, dificultad]);
+
+  const agregar = (r: EntregaEjercicio) => {
+    setRestantes(r.restantes);
+    setItems((it) => [...it, nuevoItem(r)]);
+    setPos(items.length);
+    setFinTema(null);
+  };
+
+  /** Siguiente guardado que no se haya visto en la sesión. */
+  const siguiente = async () => {
+    if (pos < items.length - 1) {
+      setPos(pos + 1);
+      return;
+    }
+    setCargando('guardado');
+    setError(null);
+    try {
+      const vistos = items.map((i) => i.entrega.ejercicio.id);
+      const r = await pedirEjercicio(tema, dificultad, { soloGuardado: true, excluir: vistos });
+      setRestantes(r.restantes);
+      if (r.repetido || vistos.includes(r.ejercicio.id)) {
+        setFinTema({ repaso: vistos.includes(r.ejercicio.id) ? null : r, error: null });
+      } else {
+        agregar(r);
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) setFinTema({ repaso: null, error: null });
+      else setError(mensajeError(e));
+    } finally {
+      setCargando(null);
+    }
+  };
+
+  /** El Tutor crea uno nuevo (gasta 1 consulta). */
+  const crear = async () => {
+    setCargando('crear');
+    setError(null);
+    try {
+      const vistos = items.map((i) => i.entrega.ejercicio.id);
+      agregar(await pedirEjercicio(tema, dificultad, { nuevo: true, excluir: vistos }));
+    } catch (e) {
+      setFinTema((f) => ({ repaso: f?.repaso ?? null, error: mensajeError(e) }));
+    } finally {
+      setCargando(null);
+    }
+  };
 
   if (!cargandoSesion && !usuario) return <RequiereCuenta />;
   if (!usuario) return null;
+
+  const respondidas = items.filter((i) => i.resultado);
+  const correctas = respondidas.filter((i) => i.resultado?.is_correct).length;
+  const actual = items[pos];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -49,87 +151,154 @@ export default function EjercicioTutorPractica() {
         icono="sparkles"
         color={ACENTO}
         accion={
-          marcador.total > 0 ? (
+          respondidas.length > 0 ? (
             <Text style={styles.marcador}>
-              {marcador.correctas}/{marcador.total}
+              {correctas}/{respondidas.length}
             </Text>
           ) : undefined
         }
       />
-      <Ejercicio
-        key={ronda}
-        tema={tema}
-        dificultad={dificultad}
-        titulo={titulo}
-        onRespondida={(ok) => setMarcador((m) => ({ correctas: m.correctas + (ok ? 1 : 0), total: m.total + 1 }))}
-        onOtro={() => setRonda((n) => n + 1)}
-      />
+      {cargando ? (
+        <CargandoEjercicio tema={titulo} modo={cargando === 'crear' ? 'crear' : 'buscar'} />
+      ) : finTema ? (
+        <FinTema
+          hayVistos={items.length > 0}
+          repaso={finTema.repaso}
+          error={finTema.error}
+          restantes={restantes}
+          onCrear={crear}
+          onRepasar={finTema.repaso ? () => agregar(finTema.repaso!) : undefined}
+          onVolver={items.length > 0 ? () => (setFinTema(null), setPos(items.length - 1)) : undefined}
+        />
+      ) : error || !actual ? (
+        <View style={styles.centro}>
+          <Ionicons name="alert-circle-outline" size={40} color="#fca5a5" />
+          <Text style={styles.mensaje}>{error ?? 'No pudimos traer el ejercicio.'}</Text>
+          {items.length > 0 ? (
+            <Pressable onPress={() => setError(null)} style={styles.botonPrimario}>
+              <Text style={styles.botonPrimarioTexto}>Volver al ejercicio</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => router.back()} style={styles.botonPrimario}>
+              <Text style={styles.botonPrimarioTexto}>Volver a los temas</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : (
+        <Ejercicio
+          key={actual.entrega.ejercicio.id}
+          item={actual}
+          posicion={pos + 1}
+          total={items.length}
+          titulo={titulo}
+          onCambio={(c) => setItems((it) => it.map((x, i) => (i === pos ? { ...x, ...c } : x)))}
+          onAnterior={pos > 0 ? () => setPos(pos - 1) : undefined}
+          onSiguiente={siguiente}
+        />
+      )}
     </View>
   );
 }
 
-function Ejercicio({
-  tema,
-  dificultad,
-  titulo,
-  onRespondida,
-  onOtro,
+/** No quedan ejercicios sin ver: generar otro con el Tutor, repasar o volver. */
+function FinTema({
+  hayVistos,
+  repaso,
+  error,
+  restantes,
+  onCrear,
+  onRepasar,
+  onVolver,
 }: {
-  tema: string;
-  dificultad: Dificultad;
+  hayVistos: boolean;
+  repaso: EntregaEjercicio | null;
+  error: string | null;
+  restantes: number;
+  onCrear: () => void;
+  onRepasar?: () => void;
+  onVolver?: () => void;
+}) {
+  const puede = restantes > 0;
+  return (
+    <ScrollView contentContainerStyle={[styles.scroll, ContenidoCentrado, styles.finScroll]}>
+      <View style={styles.finTarjeta}>
+        <TutorEscribiendo />
+        <Text style={styles.finTitulo}>
+          {hayVistos || repaso ? 'No quedan ejercicios por ver' : 'Este tema aún no tiene ejercicios'}
+        </Text>
+        <Text style={styles.finTexto}>
+          {hayVistos || repaso
+            ? 'Ya viste todos los ejercicios guardados de este tema y dificultad. El Tutor puede crear uno nuevo y revisarlo antes de mostrártelo.'
+            : 'El Tutor puede crear el primero y revisarlo antes de mostrártelo.'}
+        </Text>
+        {!!error && <Text style={[styles.finTexto, { color: '#fca5a5' }]}>{error}</Text>}
+        <BotonDegradado
+          etiqueta="Generar otro ejercicio con el Tutor"
+          onPress={onCrear}
+          deshabilitado={!puede}
+          ayuda="Ya no puedes crear más ejercicios hoy"
+        />
+        <Text style={styles.finCupo}>
+          {puede
+            ? `Puedes crear ${restantes} ${restantes === 1 ? 'ejercicio más' : 'ejercicios más'} hoy.`
+            : 'Mañana podrás crear más. Mientras, repasa los que ya tienes.'}
+        </Text>
+      </View>
+      {onRepasar && (
+        <Pressable onPress={onRepasar} style={styles.finEnlace} hitSlop={8}>
+          <Ionicons name="refresh" size={16} color="#c4b5fd" />
+          <Text style={styles.finEnlaceTexto}>Repasar uno que ya respondiste</Text>
+        </Pressable>
+      )}
+      {onVolver && (
+        <Pressable onPress={onVolver} style={styles.finEnlace} hitSlop={8}>
+          <Ionicons name="chevron-back" size={16} color="#c4b5fd" />
+          <Text style={styles.finEnlaceTexto}>Volver al último ejercicio</Text>
+        </Pressable>
+      )}
+    </ScrollView>
+  );
+}
+
+function Ejercicio({
+  item,
+  posicion,
+  total,
+  titulo,
+  onCambio,
+  onAnterior,
+  onSiguiente,
+}: {
+  item: Item;
+  posicion: number;
+  total: number;
   titulo?: string;
-  onRespondida: (ok: boolean) => void;
-  onOtro: () => void;
+  onCambio: (c: Partial<Item>) => void;
+  onAnterior?: () => void;
+  onSiguiente: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const [entrega, setEntrega] = useState<EntregaEjercicio | null>(null);
+  const { entrega, elegida, resultado, reportado } = item;
   const [error, setError] = useState<string | null>(null);
-  const [elegida, setElegida] = useState<number | null>(null);
-  const [resultado, setResultado] = useState<RespuestaTutor | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [verSolucion, setVerSolucion] = useState(true);
   const [reporteAbierto, setReporteAbierto] = useState(false);
-  const [reportado, setReportado] = useState(false);
+  const [tutorAbierto, setTutorAbierto] = useState(false);
   const scroll = useRef<ScrollView>(null);
-
-  useEffect(() => {
-    let activo = true;
-    pedirEjercicio(tema, dificultad)
-      .then((r) => activo && setEntrega(r))
-      .catch((e) => activo && setError(e instanceof ApiError ? e.message : 'No pudimos traer el ejercicio.'));
-    return () => {
-      activo = false;
-    };
-  }, [tema, dificultad]);
+  const setElegida = (id: number) => onCambio({ elegida: id });
 
   const confirmar = async () => {
-    if (!entrega || elegida === null || resultado || enviando) return;
+    if (elegida === null || resultado || enviando) return;
     setEnviando(true);
     setError(null);
     try {
-      const r = await responderEjercicio(entrega.ejercicio.id, elegida);
-      setResultado(r);
-      onRespondida(r.is_correct);
+      onCambio({ resultado: await responderEjercicio(entrega.ejercicio.id, elegida) });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No pudimos guardar tu respuesta.');
     } finally {
       setEnviando(false);
     }
   };
-
-  if (!entrega && !error) return <CargandoEjercicio tema={titulo} />;
-
-  if (!entrega) {
-    return (
-      <View style={styles.centro}>
-        <Ionicons name="alert-circle-outline" size={40} color="#fca5a5" />
-        <Text style={styles.mensaje}>{error}</Text>
-        <Pressable onPress={onOtro} style={styles.botonPrimario}>
-          <Text style={styles.botonPrimarioTexto}>Intentar de nuevo</Text>
-        </Pressable>
-      </View>
-    );
-  }
 
   const ej = entrega.ejercicio;
   const ok = !!resultado?.is_correct;
@@ -152,6 +321,9 @@ function Ejercicio({
           <LinearGradient colors={['#3b1f4e', '#19243b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hojaCabecera}>
             <Text style={styles.hojaTema} numberOfLines={2}>
               {ej.tema ?? titulo}
+            </Text>
+            <Text style={styles.hojaPosicion}>
+              Ejercicio {posicion} de {total}
             </Text>
             <View style={styles.filaEtiquetas}>
               <Text
@@ -177,9 +349,7 @@ function Ejercicio({
         </View>
 
         {entrega.repetido && !resultado && (
-          <Text style={styles.nota}>
-            Ya respondiste todos los ejercicios de este tema y dificultad. Este es un repaso de uno que viste antes.
-          </Text>
+          <Text style={styles.nota}>Repaso de un ejercicio que ya respondiste.</Text>
         )}
 
         <View style={{ gap: 10 }}>
@@ -261,6 +431,29 @@ function Ejercicio({
                 )}
               </View>
             )}
+
+            {/* Chat con el Tutor sobre este ejercicio: dudas, otra forma de explicarlo, dónde estuvo el error */}
+            <Pressable
+              onPress={() => setTutorAbierto(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.tutorBoton, pressed && { opacity: 0.85 }]}>
+              <LinearGradient
+                colors={['rgba(124,58,237,0.30)', 'rgba(79,70,229,0.18)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.tutorBotonIcono}>
+                <Image source={IMAGEN_TUTOR} style={styles.tutorBotonImagen} resizeMode="contain" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.tutorBotonTitulo}>Explicar con el Tutor</Text>
+                <Text style={styles.tutorBotonTexto}>
+                  {ok ? 'Pregúntale lo que no te quedó claro.' : 'Te muestra dónde estuvo el error y cómo resolverlo.'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#c4b5fd" />
+            </Pressable>
           </View>
         )}
 
@@ -275,21 +468,53 @@ function Ejercicio({
       </ScrollView>
 
       <View style={[styles.barraInferior, { paddingBottom: insets.bottom + 10 }]}>
-        <BotonDegradado
-          etiqueta={resultado ? 'Otro ejercicio' : 'Confirmar respuesta'}
-          onPress={resultado ? onOtro : confirmar}
-          deshabilitado={!resultado && elegida === null}
-          cargando={enviando}
-          ayuda="Selecciona una alternativa"
-        />
+        <View style={styles.filaNavegacion}>
+          <Pressable
+            onPress={onAnterior}
+            disabled={!onAnterior || enviando}
+            accessibilityRole="button"
+            accessibilityLabel="Ejercicio anterior"
+            style={({ pressed }) => [styles.botonNav, !onAnterior && { opacity: 0.35 }, pressed && { opacity: 0.7 }]}>
+            <Ionicons name="chevron-back" size={22} color="#ffffff" />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <BotonDegradado
+              etiqueta={resultado ? 'Siguiente ejercicio' : 'Confirmar respuesta'}
+              onPress={resultado ? onSiguiente : confirmar}
+              deshabilitado={!resultado && elegida === null}
+              cargando={enviando}
+              ayuda="Elige una alternativa"
+            />
+          </View>
+          <Pressable
+            onPress={onSiguiente}
+            disabled={enviando}
+            accessibilityRole="button"
+            accessibilityLabel={resultado ? 'Siguiente ejercicio' : 'Saltar al siguiente ejercicio'}
+            style={({ pressed }) => [styles.botonNav, pressed && { opacity: 0.7 }]}>
+            <Ionicons name="chevron-forward" size={22} color="#ffffff" />
+          </Pressable>
+        </View>
       </View>
+
+      {resultado && (
+        <TutorPanel
+          visible={tutorAbierto}
+          onCerrar={() => setTutorAbierto(false)}
+          preguntaId={ej.id}
+          respuestaUsuario={ej.alternativas.find((a) => a.id === elegida)?.texto ?? null}
+          respondida
+          fallo={!ok}
+          consultar={(mensajes) => explicarEjercicio(ej.id, mensajes)}
+        />
+      )}
 
       <Reporte
         visible={reporteAbierto}
         onCerrar={() => setReporteAbierto(false)}
         onEnviar={async (motivo, comentario) => {
           await reportarEjercicio(ej.id, motivo, comentario);
-          setReportado(true);
+          onCambio({ reportado: true });
           setReporteAbierto(false);
         }}
       />
@@ -417,6 +642,7 @@ const styles = StyleSheet.create({
   marcador: { minWidth: 40, textAlign: 'right', color: '#c4b5fd', fontSize: 14, fontWeight: '800' },
   hoja: { borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: '#4a3a65' },
   hojaCabecera: { paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  hojaPosicion: { color: '#c4b5fd', fontSize: 12, fontWeight: '700' },
   hojaTema: { color: colors.text, fontSize: 14, fontWeight: '600', lineHeight: 19 },
   filaEtiquetas: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   etiqueta: {
@@ -482,6 +708,30 @@ const styles = StyleSheet.create({
   explicacionCabecera: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   explicacionTitulo: { flex: 1, color: '#e9d5ff', fontSize: 16, fontWeight: '700' },
   explicacionCuerpo: { borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.28)', padding: 14, gap: 10 },
+  tutorBoton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(167,139,250,0.45)',
+    overflow: 'hidden',
+  },
+  tutorBotonIcono: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(124,58,237,0.35)',
+    borderWidth: 1,
+    borderColor: 'rgba(196,181,253,0.5)',
+    overflow: 'hidden',
+  },
+  tutorBotonImagen: { width: 46, height: 46 },
+  tutorBotonTitulo: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
+  tutorBotonTexto: { color: '#ddd6fe', fontSize: 13, lineHeight: 18 },
   enlaceReporte: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
   enlaceReporteTexto: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
   botonPrimario: {
@@ -513,6 +763,32 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  filaNavegacion: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  botonNav: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  finScroll: { flexGrow: 1, justifyContent: 'center', paddingBottom: Spacing.five },
+  finTarjeta: {
+    alignItems: 'center',
+    gap: 12,
+    padding: 20,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(232,121,249,0.30)',
+    backgroundColor: 'rgba(168,85,247,0.10)',
+  },
+  finTitulo: { color: colors.text, fontSize: 20, fontWeight: '800', textAlign: 'center' },
+  finTexto: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  finCupo: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
+  finEnlace: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 },
+  finEnlaceTexto: { color: '#c4b5fd', fontSize: 14, fontWeight: '700' },
   velo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
   hojaReporte: {
     backgroundColor: colors.surface,
