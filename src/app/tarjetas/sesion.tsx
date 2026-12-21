@@ -27,12 +27,22 @@ import {
   TIPO_TARJETA,
   type Calidad,
   type Tarjeta,
+  type TipoTarjeta,
 } from "@/lib/tarjetas";
 
 const colors = Colors.dark;
 const VERDE = "#4ade80";
 const VIOLETA = "#7c3aed";
 const ACENTO_RESPUESTA = "#c4b5fd";
+
+/** Filtros dentro de un mazo, en el orden de estudio. */
+const FILTROS: { tipo: TipoTarjeta; etiqueta: string }[] = [
+  { tipo: "concepto", etiqueta: "Conceptos" },
+  { tipo: "formula", etiqueta: "Fórmulas" },
+  { tipo: "ejemplo", etiqueta: "Ejercicios" },
+  { tipo: "error", etiqueta: "Errores" },
+  { tipo: "tip", etiqueta: "Trucos" },
+];
 
 const BOTONES: { calidad: Calidad; texto: string; color: string }[] = [
   { calidad: 1, texto: "Otra vez", color: "#f87171" },
@@ -90,6 +100,10 @@ function Sesion() {
   }>();
   const soloFavoritas = favoritas === "1";
   const [cola, setCola] = useState<Tarjeta[] | null>(null);
+  // Mazo completo de la sesión y tarjetas ya calificadas: permiten cambiar de filtro sin perder avance
+  const [todas, setTodas] = useState<Tarjeta[]>([]);
+  const [calificadas, setCalificadas] = useState<number[]>([]);
+  const [filtro, setFiltro] = useState<TipoTarjeta | null>(null);
   const [total, setTotal] = useState(0);
   const [hechas, setHechas] = useState(0);
   const [conteo, setConteo] = useState<Record<Calidad, number>>({
@@ -114,6 +128,7 @@ function Sesion() {
     cargarSesion(leccion ? Number(leccion) : null, soloFavoritas)
       .then((t) => {
         if (!activo) return;
+        setTodas(t);
         setCola(t);
         setTotal(t.length);
         setEstrellas(Object.fromEntries(t.map((x) => [x.id, x.favorita])));
@@ -177,10 +192,28 @@ function Sesion() {
       resto.splice(Math.min(3, resto.length), 0, actual);
     } else {
       setHechas((h) => h + 1);
+      setCalificadas((c) => [...c, actual.id]);
     }
     setCola(resto);
     reiniciarCara();
   };
+
+  /** Estudia solo un tipo de tarjeta del mazo (o todas con null). */
+  const cambiarFiltro = (tipo: TipoTarjeta | null) => {
+    if (guardando.current) return;
+    const lista = tipo ? todas.filter((t) => t.tipo === tipo) : todas;
+    const listas = new Set(calificadas);
+    setFiltro(tipo);
+    setCola(lista.filter((t) => !listas.has(t.id)));
+    setTotal(lista.length);
+    setHechas(lista.filter((t) => listas.has(t.id)).length);
+    reiniciarCara();
+  };
+
+  // Los filtros aparecen al abrir un mazo que tiene más de un tipo de tarjeta
+  const filtrosMazo = leccion
+    ? FILTROS.map((f) => ({ ...f, cantidad: todas.filter((t) => t.tipo === f.tipo).length })).filter((f) => f.cantidad > 0)
+    : [];
 
   /** Deja la tarjeta para el final sin calificarla. */
   const saltar = () => {
@@ -256,7 +289,14 @@ function Sesion() {
         ) : (
           <>
             <Ionicons name="trophy" size={56} color="#e7c675" />
-            <Text style={styles.finTitulo}>Sesión terminada</Text>
+            <Text style={styles.finTitulo}>
+              {filtro
+                ? `Terminaste: ${FILTROS.find((f) => f.tipo === filtro)?.etiqueta}`
+                : "Sesión terminada"}
+            </Text>
+            {filtro && cola.length === 0 && todas.some((t) => !calificadas.includes(t.id)) && (
+              <Text style={styles.mensaje}>Elige otro filtro arriba para seguir con el mazo.</Text>
+            )}
             <Text style={styles.mensaje}>
               Repasaste {total} {total === 1 ? "tarjeta" : "tarjetas"} y{" "}
               {acertadas} las recordaste bien.
@@ -546,6 +586,37 @@ function Sesion() {
         </Text>
         <View style={styles.cabeceraBtn} />
       </View>
+      {filtrosMazo.length > 1 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          // Sin ContenidoCentrado: su width 100 % fija el ancho y la fila deja de deslizarse
+          style={styles.filtros}
+          contentContainerStyle={styles.filtrosFila}
+        >
+          {[{ tipo: null, etiqueta: "Todas", cantidad: todas.length }, ...filtrosMazo].map((f) => {
+            const activo = filtro === f.tipo;
+            const color = f.tipo ? TIPO_TARJETA[f.tipo].color : "#c4b5fd";
+            return (
+              <Pressable
+                key={f.etiqueta}
+                onPress={() => cambiarFiltro(f.tipo)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: activo }}
+                accessibilityLabel={`${f.etiqueta}: ${f.cantidad} tarjetas`}
+                style={[
+                  styles.filtro,
+                  activo && { backgroundColor: `${color}2e`, borderColor: color },
+                ]}
+              >
+                <Text style={[styles.filtroTexto, activo && { color }]}>
+                  {f.etiqueta} · {f.cantidad}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
       {total > 0 && !fin && (
         <View style={[styles.progresoBloque, ContenidoCentrado]}>
           <View style={styles.progresoFila}>
@@ -743,6 +814,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  filtros: { flexGrow: 0 },
+  filtrosFila: { flexGrow: 0, gap: 8, paddingHorizontal: Spacing.four, paddingBottom: Spacing.two },
+  filtro: {
+    minHeight: 36,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: "rgba(255,255,255,0.04)",
+  },
+  filtroTexto: { color: colors.textSecondary, fontSize: 13, fontWeight: "700" },
   chip: {
     paddingHorizontal: 10,
     paddingVertical: 4,

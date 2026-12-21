@@ -1,11 +1,21 @@
 /** Signos que identifican una lección por su título (flashcards, biblioteca). */
 export const SIGNOS_TEMA: [RegExp, string][] = [
-  [/naturales/i, 'ℕ'], [/enteros/i, 'ℤ'], [/racionales/i, 'ℚ'], [/irracionales/i, 'π'],
-  [/reales/i, 'ℝ'], [/operatoria/i, '( )'], [/porcentaje/i, '%'], [/potencia/i, 'x²'],
-  [/raíces/i, '√x'], [/pitágoras/i, 'c²'], [/cuadrátic/i, 'x²'], [/notación/i, '10ⁿ'],
-  [/fracciones/i, '½'], [/ángulos/i, '∠'], [/probabilidad/i, 'P(A)'],
-  [/media aritmética/i, 'x̄'], [/inecuaci/i, '≤'], [/logaritmo/i, 'log'],
-  [/financiera/i, '$'], [/ecuaciones/i, 'x ='],
+  // Gana la primera que calza: lo específico va antes que lo general
+  [/naturales/i, 'ℕ'], [/enteros/i, 'ℤ'], [/irracionales/i, 'π'], [/racionales/i, 'ℚ'],
+  [/reales/i, 'ℝ'], [/operatoria/i, '( )'], [/sucesivos/i, '%%'], [/porcentaje/i, '%'],
+  [/función potencia/i, 'xⁿ'], [/potencia/i, '2³'], [/raíces/i, '√x'], [/pitágoras/i, 'c²'],
+  [/función cuadrática/i, '∪'], [/cuadrátic/i, 'ax²'], [/notación/i, '10ⁿ'],
+  [/fracciones/i, '½'], [/congruencia/i, '≅'], [/razones trigonom/i, 'tan'], [/triángulos/i, '△'],
+  [/ángulos/i, '∠'], [/media aritmética/i, 'x̄'], [/inecuaci/i, '≤'],
+  [/función logarítmica/i, 'logₐ'], [/logaritmo/i, 'log'], [/financiera/i, '$'],
+  [/expresiones/i, '3x'], [/sistemas/i, '{ }'], [/función lineal/i, 'f(x)'],
+  [/exponencial/i, 'aˣ'], [/semejanza/i, '∼'], [/proporcional/i, 'a:b'], [/funciones trigonom/i, 'sin'],
+  [/áreas/i, 'm²'], [/figuras geom/i, 'm²'], [/cuerpos/i, 'cm³'], [/homotecia/i, '×k'], [/volumen/i, 'cm³'],
+  [/isométric/i, '↻'], [/circunferencia/i, '○'], [/rectas/i, 'y=mx'],
+  [/condicional/i, 'A|B'], [/combinatoria/i, 'n!'], [/binomial/i, 'ⁿCₖ'], [/modelos/i, 'ⁿCₖ'],
+  [/reglas de probabilidad/i, 'A∪B'], [/probabilidad simple/i, '1/6'],
+  [/descriptiva/i, 'x̄'], [/dispersión/i, 'σ'], [/posición/i, 'Q₁'], [/normal/i, 'Z'],
+  [/tablas/i, 'fᵢ'], [/probabilidad/i, 'P(A)'], [/ecuaciones/i, 'x ='],
 ];
 
 /** Un color por tarjeta de tema (biblioteca, mazos): base para el ícono y claro para textos. */
