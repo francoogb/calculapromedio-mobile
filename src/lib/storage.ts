@@ -98,6 +98,30 @@ export async function marcarOnboardingVisto(): Promise<void> {
   await escribirJSON(KEY_ONBOARDING, true);
 }
 
+// ── Plan de estudio (encuesta del onboarding) ────────────────
+
+const KEY_PLAN = 'onboarding:plan:v1';
+
+export type ObjetivoApp = 'paes' | 'calculadoras' | 'ambas';
+
+export type PlanEstudio = {
+  objetivo: ObjetivoApp;
+  /** Prueba que rinde: solo si el objetivo incluye la PAES. */
+  nivel?: 'M1' | 'M2';
+  /** Puntaje meta (500, 600, 700, 800); null si aún no sabe. */
+  meta?: number | null;
+  /** Minutos de estudio al día. */
+  minutos?: number;
+};
+
+export function getPlanEstudio(): Promise<PlanEstudio | null> {
+  return leerJSON<PlanEstudio | null>(KEY_PLAN, null);
+}
+
+export function setPlanEstudio(plan: PlanEstudio): Promise<void> {
+  return escribirJSON(KEY_PLAN, plan);
+}
+
 // ── Lecturas guardadas en la biblioteca ──────────────────────
 
 const KEY_LECTURAS_GUARDADAS = 'biblioteca_guardadas:v1';

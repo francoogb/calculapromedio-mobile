@@ -654,7 +654,15 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {mostrarOnboarding && <Onboarding onListo={() => setMostrarOnboarding(false)} />}
+      {mostrarOnboarding && (
+        <Onboarding
+          onListo={(plan) => {
+            setMostrarOnboarding(false);
+            // La encuesta ya guardó el modo; aquí solo se refleja sin esperar a releerlo
+            if (plan) setModoEstado(plan.objetivo === 'calculadoras' ? 'calculadoras' : 'paes');
+          }}
+        />
+      )}
     </View>
   );
 }
