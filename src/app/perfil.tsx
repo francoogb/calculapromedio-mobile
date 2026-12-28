@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Svg from 'react-native-svg';
+import { SemanaEstudio } from '@/components/calendario-estudio';
 import { InsigniasPerfil } from '@/components/ruta/insignias-perfil';
 import { MedallasPerfil } from '@/components/ruta/medallas-perfil';
 import { PaisajeZona } from '@/components/ruta/paisaje-zona';
@@ -236,6 +237,7 @@ export default function PerfilScreen() {
           </View>
         </View>
 
+        {usuario && <SemanaEstudio key={`semana-${usuario.id}`} />}
         {usuario && <InsigniasPerfil key={`insignias-${usuario.id}`} />}
         {usuario && <MedallasPerfil key={usuario.id} />}
 

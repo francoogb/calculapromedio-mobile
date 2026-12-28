@@ -24,6 +24,7 @@ import { ApiError } from '@/lib/api';
 import { COLOR_EJE, COLOR_EJE_DEFECTO } from '@/lib/banco';
 import { tienePracticaExtra } from '@/lib/generador-practica';
 import { getAvanceLeccion, guardarAvanceLeccion, limpiarAvanceLeccion } from '@/lib/storage';
+import { anotarActividad } from '@/lib/estudio';
 import { cargarLeccion, completarLeccion, type Leccion, type PreguntaLeccion } from '@/lib/teoria';
 
 const colors = Colors.dark;
@@ -127,6 +128,8 @@ function Flujo({ id }: { id: number }) {
   };
 
   const avanzar = async () => {
+    // Pasar por primera vez una actividad o pregunta cuenta para el calendario de estudio
+    if (paso && paso.tipo !== 'lectura' && indice >= maximo) anotarActividad();
     if (indice < total - 1) {
       const siguiente = indice + 1;
       // Al avanzar tras haber vuelto atrás, el avance guardado no retrocede

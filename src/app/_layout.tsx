@@ -200,6 +200,24 @@ function AppTabs() {
           tabBarStyle: { display: 'none' },
         }}
       />
+      {/* Calendario de estudio: se abre desde «Mi semana» en el perfil, no es tab */}
+      <Tabs.Screen
+        name="calendario"
+        options={{
+          headerShown: false,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      {/* Todas las insignias de la ruta: se abre desde el perfil, no es tab */}
+      <Tabs.Screen
+        name="insignias"
+        options={{
+          headerShown: false,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
       {/* Edición del perfil: se abre desde el perfil, no es tab */}
       <Tabs.Screen
         name="editar-perfil"
